@@ -9,7 +9,9 @@ export const BONES: readonly BoneId[] = ['hip', 'knee', 'wrist', 'ribs', 'coccyx
 
 export type Surface = 'floor' | 'carpet' | 'wet';
 export type Phase = 'playing' | 'won' | 'accident' | 'hospital';
-export type Motion = 'upright' | 'stumble' | 'fallen' | 'gettingUp';
+export type Motion = 'upright' | 'stumble' | 'fallen' | 'gettingUp' | 'held';
+export type ItemType = 'cane' | 'walker' | 'diaper';
+export type Support = 'walker' | 'cane';
 
 export interface PlayerInput {
   /** Dirección pedida, longitud máxima 1. */
@@ -28,6 +30,10 @@ export type GameEvent =
   | { type: 'beatHit'; streak: number }
   | { type: 'beatMiss'; lostTurbo: boolean }
   | { type: 'turbo' }
-  | { type: 'noWalker' }
+  | { type: 'noWalker'; reason: 'wrist' | 'cane' }
+  | { type: 'grab'; item: ItemType }
+  | { type: 'diaperUsed' }
+  | { type: 'caught' }
+  | { type: 'released' }
   | { type: 'bladderWarning' }
   | { type: 'end'; phase: Exclude<Phase, 'playing'> };

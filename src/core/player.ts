@@ -1,7 +1,8 @@
 import { Rng } from './rng';
 import { breakStreak, createRhythm, missedBeat, tap, type RhythmState } from './rhythm';
 import { surfaceDrain, type Tuning } from './tuning';
-import { BONES, type BoneId, type GameEvent, type Motion, type Phase, type PlayerInput, type Surface, type Vec2 } from './types';
+import { BONES, type BoneId, type GameEvent, type Motion, type Phase, type PlayerInput, type Support, type Surface, type Vec2 } from './types';
+import { createNurse, EMPTY_WORLD, type Item, type Nurse, type WorldPlan } from './world';
 
 export interface GameState {
   phase: Phase;
@@ -25,7 +26,12 @@ export interface GameState {
   surface: Surface;
   rhythm: RhythmState;
   rng: Rng;
-  stats: { falls: number; saves: number; bestStreak: number };
+  /** En qué se apoya. El andador da el ritmo; el bastón, aguante. */
+  support: Support;
+  diaper: 'none' | 'clean' | 'wet';
+  items: Item[];
+  nurse: Nurse | null;
+  stats: { falls: number; saves: number; bestStreak: number; scoldings: number };
 }
 
 const RESCUE_DOT = 0.5;
@@ -34,7 +40,7 @@ const BLADDER_WARNING = 0.8;
 /** Metros por ciclo de paso: con prisa los pasitos son más cortos y frenéticos. */
 const STRIDE = { walk: 0.8, rush: 0.72, turbo: 0.95 };
 
-export function createGame(seed: number, t: Tuning): GameState {
+export function createGame(seed: number, t: Tuning, world: WorldPlan = EMPTY_WORLD): GameState {
   return {
     phase: 'playing',
     time: 0,
@@ -53,12 +59,16 @@ export function createGame(seed: number, t: Tuning): GameState {
     surface: 'floor',
     rhythm: createRhythm(),
     rng: new Rng(seed),
-    stats: { falls: 0, saves: 0, bestStreak: 0 },
+    support: 'walker',
+    diaper: 'none',
+    items: world.items.map((item) => ({ ...item })),
+    nurse: world.nurse && createNurse(world.nurse),
+    stats: { falls: 0, saves: 0, bestStreak: 0, scoldings: 0 },
   };
 }
 
 export const hasBone = (s: GameState, bone: BoneId): boolean => s.bones.includes(bone);
-export const hasWalker = (s: GameState): boolean => !hasBone(s, 'wrist');
+export const hasWalker = (s: GameState): boolean => s.support === 'walker' && !hasBone(s, 'wrist');
 export const isTurbo = (s: GameState): boolean => s.rhythm.turbo;
 
 export function isRushing(s: GameState, input: PlayerInput): boolean {
@@ -100,6 +110,14 @@ export function step(s: GameState, input: PlayerInput, surface: Surface, beatTim
         events.push({ type: 'gettingUp' });
       }
       break;
+    case 'held':
+      decelerate(s, 8, dt);
+      if (s.motionTime >= t.nurseHoldSeconds) {
+        setMotion(s, 'upright');
+        // La bronca, al menos, sirve para descansar.
+        s.balance = 1;
+      }
+      break;
     case 'gettingUp':
       s.vel = { x: 0, z: 0 };
       if (s.motionTime >= t.getUpSeconds) {
@@ -113,7 +131,7 @@ export function step(s: GameState, input: PlayerInput, surface: Surface, beatTim
 
 export function tapWalker(s: GameState, beatTime: number, t: Tuning): GameEvent[] {
   if (s.phase !== 'playing' || s.motion !== 'upright') return [];
-  if (!hasWalker(s)) return [{ type: 'noWalker' }];
+  if (!hasWalker(s)) return [{ type: 'noWalker', reason: s.support === 'cane' ? 'cane' : 'wrist' }];
   const hadTurbo = isTurbo(s);
   const result = tap(s.rhythm, beatTime, t);
   if (result === 'miss') return [{ type: 'beatMiss', lostTurbo: hadTurbo }];
@@ -151,7 +169,7 @@ function stepUpright(s: GameState, input: PlayerInput, rushing: boolean, entered
   const want = length(input.move);
   const moving = want > 0.1;
   const pace = turbo ? 'turbo' : rushing ? 'rush' : 'walk';
-  const top = pace === 'turbo' ? t.turboSpeed : pace === 'rush' ? t.rushSpeed : t.walkSpeed;
+  const top = (pace === 'turbo' ? t.turboSpeed : pace === 'rush' ? t.rushSpeed : t.walkSpeed) * (s.diaper === 'wet' ? t.wetDiaperSpeed : 1);
 
   // Paso a saltitos: la velocidad late con cada pie, con media igual a `top`.
   const pulse = 1 + t.gaitPulse * Math.cos(s.gait * Math.PI * 4);
@@ -174,7 +192,7 @@ function stepUpright(s: GameState, input: PlayerInput, rushing: boolean, entered
 
   let change = 0;
   if (rushing) {
-    change -= (surfaceDrain(s.surface, t) / t.rushSeconds) * dt;
+    change -= (surfaceDrain(s.surface, t) / t.rushSeconds) * (s.support === 'cane' ? t.caneDrain : 1) * dt;
     change -= t.curveDrain * turnAngle(before, s.vel);
     if (enteredCarpet) {
       change -= t.carpetEdgeHit;
@@ -236,7 +254,15 @@ function fillBladder(s: GameState, rushing: boolean, t: Tuning, dt: number, even
     s.bladderWarned = true;
     events.push({ type: 'bladderWarning' });
   }
-  if (s.bladder >= 1) events.push(...end(s, 'accident'));
+  if (s.bladder < 1) return;
+  if (s.diaper === 'clean') {
+    s.diaper = 'wet';
+    s.bladder = 0;
+    s.bladderWarned = false;
+    events.push({ type: 'diaperUsed' });
+  } else {
+    events.push(...end(s, 'accident'));
+  }
 }
 
 function end(s: GameState, phase: Exclude<Phase, 'playing'>): GameEvent[] {

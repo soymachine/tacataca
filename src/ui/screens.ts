@@ -17,7 +17,7 @@ export class Screens {
     this.title.replaceChildren(
       el('h1', '', t('title')),
       el('p', 'tagline', t('tagline')),
-      el('ul', 'how', row(t('keyMove'), t('padMove'), t('howMove')), row(t('keyRush'), t('padRush'), t('howRush')), row(t('keyTap'), t('padTap'), t('howTap')), row(t('keySave'), t('keySave'), t('howSave'))),
+      el('ul', 'how', row(t('keyMove'), t('padMove'), t('howMove')), row(t('keyRush'), t('padRush'), t('howRush')), row(t('keyTap'), t('padTap'), t('howTap')), row(t('keyGrab'), t('padGrab'), t('howGrab')), row(t('keySave'), t('keySave'), t('howSave'))),
       el('p', 'start', t('start')),
     );
   }
@@ -42,6 +42,7 @@ export class Screens {
           stat(t('result.time'), `${s.time.toFixed(1)} s`),
           stat(t('result.bones'), String(s.stats.falls)),
           stat(t('result.saves'), String(s.stats.saves)),
+          ...(s.stats.scoldings ? [stat(t('result.scoldings'), String(s.stats.scoldings))] : []),
           stat(t('result.streak'), String(s.stats.bestStreak))),
         el('p', 'again', keycap(t('keyRestart'), t('padRestart')), t('result.again'))),
     );

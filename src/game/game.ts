@@ -8,10 +8,12 @@ import { Hud, type ScreenPoint } from '../ui/hud';
 import { lines } from '../ui/i18n';
 import { loadTuning, TuningPanel } from '../ui/panel';
 import type { Screens } from '../ui/screens';
+import { grab, nearestItem, stepNurse } from '../core/world';
 import { Effects } from './effects';
 import type { Eusebio } from './eusebio';
 import { buildHallway } from './hallway';
 import { Input } from './input';
+import { Residents } from './residents';
 import { Physics } from './physics';
 
 const STEP = 1 / 60;
@@ -39,6 +41,7 @@ export class Game {
   private readonly sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
   private readonly hallway = buildHallway(level);
   private readonly effects = new Effects();
+  private readonly residents = new Residents();
   private readonly tuning = loadTuning();
   private readonly hud: Hud;
   private readonly panel: TuningPanel;
@@ -69,7 +72,7 @@ export class Game {
     const params = new URLSearchParams(location.search);
     this.seed = Number(params.get('seed') ?? NaN);
     if (!Number.isFinite(this.seed)) this.seed = Date.now() % 1_000_000;
-    this.state = createGame(this.seed, this.tuning);
+    this.state = createGame(this.seed, this.tuning, level);
     this.physics = new Physics(level, STEP);
     this.previous = this.physics.position;
 
@@ -78,6 +81,7 @@ export class Game {
     this.panel = new TuningPanel(parent, this.tuning);
     this.input = new Input({
       tap: (at) => this.tap(at),
+      grab: () => this.audio && this.handle(grab(this.state, this.physics.position, this.tuning)),
       restart: () => this.restart(),
       togglePanel: () => this.panel.toggle(),
       anyKey: () => this.begin(),
@@ -101,7 +105,7 @@ export class Game {
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 9, bottom: -9, near: 1, far: 30 });
-    scene.add(this.hallway.group, this.eusebio.view, this.effects.group);
+    scene.add(this.hallway.group, this.eusebio.view, this.residents.group, this.effects.group);
     const resize = (): void => {
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       renderer.setSize(innerWidth, innerHeight);
@@ -125,7 +129,7 @@ export class Game {
 
   private restart(nextSeed = true): void {
     if (nextSeed) this.seed++;
-    this.state = createGame(this.seed, this.tuning);
+    this.state = createGame(this.seed, this.tuning, level);
     this.chatter = new Rng(this.seed ^ 0x5bd1e995);
     this.physics.dispose();
     this.physics = new Physics(level, STEP);
@@ -184,6 +188,8 @@ export class Game {
     this.handle(step(s, input, surfaceAt(level, at), beat, this.tuning, STEP));
     if (s.phase === 'playing') {
       const { velocity, hardness } = this.physics.move(s.vel, STEP);
+      this.handle(stepNurse(s, at, this.tuning, STEP));
+      this.physics.moveNurse(s.nurse);
       this.handle(applyCollision(s, velocity, hardness, this.tuning));
       if (at.x >= level.bathroom.x - 0.1 && Math.abs(at.z) < level.bathroom.halfWidth) this.handle(reachBathroom(s));
     }
@@ -235,7 +241,23 @@ export class Game {
           this.say('say.turbo');
           break;
         case 'noWalker':
-          this.say('say.noWalker');
+          this.say(e.reason === 'cane' ? 'say.cane' : 'say.noWalker');
+          break;
+        case 'grab':
+          audio?.play('golpe', { gain: 0.5, rate: 1.3 });
+          this.say(`say.grab.${e.item}`);
+          break;
+        case 'diaperUsed':
+          audio?.play('charco', { gain: 0.5 });
+          this.say('say.diaperUsed');
+          break;
+        case 'caught':
+          audio?.play('fallo', { gain: 0.8, rate: 0.8 });
+          this.hud.hush();
+          this.hud.nurseSay(this.chatter.pick(lines('say.caught')), this.time, this.tuning.nurseHoldSeconds);
+          break;
+        case 'released':
+          this.say('say.released');
           break;
         case 'bladderWarning':
           this.say('say.bladder');
@@ -322,6 +344,7 @@ export class Game {
       time: this.time,
       seated,
     }, weight, (name) => this.ragdollTransform(name));
+    this.residents.update(s, this.tuning, this.time, { x, z });
     this.effects.update(dt, x, z, beat, s.phase === 'playing' && s.motion === 'upright' && hasWalker(s) && this.audio !== null, isTurbo(s));
 
     this.moveCamera(x, z, dt);
@@ -353,6 +376,9 @@ export class Game {
     const s = this.state;
     this.hud.update(s, this.tuning, level.bathroom.x - x, this.time);
     this.hud.placeSpeech(this.project(this.eusebio.headPosition(new THREE.Vector3())));
+    this.hud.placeNurseSpeech(this.project(this.residents.nurseHead(new THREE.Vector3())));
+    const item = nearestItem(s, at, this.tuning);
+    this.hud.offerItem(item?.type ?? null, item ? this.project(new THREE.Vector3(item.x, 0, item.z)) : undefined);
     if (s.motion === 'stumble' && s.phase === 'playing') {
       this.hud.hush();
       const push = { x: -s.fallDir.x, z: -s.fallDir.z };
@@ -383,6 +409,8 @@ export class Game {
         get state() { return game.state; },
         get position() { return game.physics.position; },
         get beat() { return game.beatNow(performance.now()); },
+        /** Coloca a Eusebio en otro punto para probar una zona concreta. */
+        moveTo: (x: number, z: number) => game.physics.teleport({ x, z }),
         get props() { return game.physics.props.map(({ body, type }) => ({ type, ...body.translation() })); },
         /** Pulso del reloj en el instante de audio actual, sin descontar latencia. */
         beatAt: (time: number) => game.audio?.clock.beatAt(time),

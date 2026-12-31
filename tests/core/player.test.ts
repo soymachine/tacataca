@@ -145,7 +145,7 @@ describe('efecto de cada hueso', () => {
 
   it('muñeca: no hay andador', () => {
     const s = broken('wrist');
-    expect(tapWalker(s, 1, t)).toEqual([{ type: 'noWalker' }]);
+    expect(tapWalker(s, 1, t)).toEqual([{ type: 'noWalker', reason: 'wrist' }]);
     expect(s.rhythm.streak).toBe(0);
   });
 

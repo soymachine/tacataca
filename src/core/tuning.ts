@@ -41,6 +41,18 @@ export interface Tuning {
   bonesToLose: number;
   kneeDrift: number;
   ribsRecoverFactor: number;
+
+  reachItem: number;
+  caneDrain: number;
+  wetDiaperSpeed: number;
+
+  nurseSpeed: number;
+  nurseSight: number;
+  nurseAngle: number;
+  nurseSpeedLimit: number;
+  nurseReact: number;
+  nurseHoldSeconds: number;
+  nurseCalmSeconds: number;
 }
 
 export function surfaceDrain(surface: Surface, t: Tuning): number {

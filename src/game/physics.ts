@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Object3D } from 'three';
+import type { Nurse } from '../core/world';
 import type { Vec2 } from '../core/types';
 import type { Level, PropType } from '../data/level';
 
@@ -7,6 +8,7 @@ const PLAYER_RADIUS = 0.42;
 const PLAYER_HALF = 0.4;
 const PLAYER_Y = PLAYER_RADIUS + PLAYER_HALF + 0.02;
 const WALL_HARDNESS = 0.8;
+const NURSE_HARDNESS = 0.4;
 
 // Grupos de colisión: 16 bits de pertenencia y 16 de filtro.
 const WORLD = 0x0001;
@@ -41,6 +43,7 @@ export class Physics {
   private readonly controller: RAPIER.KinematicCharacterController;
   private readonly hardness = new Map<number, number>();
   readonly props: { body: RAPIER.RigidBody; type: PropType }[] = [];
+  private readonly nurse: RAPIER.RigidBody | null = null;
   private ragdoll = new Map<string, RAPIER.RigidBody>();
   walker: RAPIER.RigidBody | null = null;
 
@@ -75,6 +78,12 @@ export class Physics {
       );
       this.hardness.set(collider.handle, spec.hardness);
       this.props.push({ body, type: p.type });
+    }
+
+    if (level.nurse) {
+      this.nurse = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(level.nurse.x1, 0.8, level.nurse.z));
+      const body = this.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, 0.3).setCollisionGroups(groups(WORLD, 0xffff)), this.nurse);
+      this.hardness.set(body.handle, NURSE_HARDNESS);
     }
 
     this.player = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(level.start.x, PLAYER_Y, level.start.z));
@@ -123,6 +132,16 @@ export class Physics {
     const p = this.player.translation();
     this.player.setNextKinematicTranslation({ x: p.x + moved.x, y: PLAYER_Y, z: p.z + moved.z });
     return { velocity, hardness };
+  }
+
+  teleport(to: Vec2): void {
+    const at = { x: to.x, y: PLAYER_Y, z: to.z };
+    this.player.setTranslation(at, true);
+    this.player.setNextKinematicTranslation(at);
+  }
+
+  moveNurse(at: Nurse | null): void {
+    if (at) this.nurse?.setNextKinematicTranslation({ x: at.x, y: 0.8, z: at.z });
   }
 
   step(): void {

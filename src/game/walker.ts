@@ -34,3 +34,19 @@ export function buildWalker(): THREE.Group {
   tube([0.18, 0.4, -0.29], [0.18, 0.4, 0.29], 0.016);
   return g;
 }
+
+/** Bastón con el puño en el origen, colgando hacia abajo. */
+export const CANE_LENGTH = 0.82;
+
+export function buildCane(): THREE.Group {
+  const g = new THREE.Group();
+  const wood = clay(0x8a4f24);
+  const stick = mesh(new THREE.CylinderGeometry(0.024, 0.02, CANE_LENGTH, 10), wood);
+  stick.position.y = -CANE_LENGTH / 2;
+  const handle = mesh(new THREE.TorusGeometry(0.075, 0.026, 8, 16, Math.PI), clay(0xe9a82f));
+  handle.position.set(0.075, 0, 0);
+  const tip = mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.06, 10), clay(0x3a3a3a));
+  tip.position.y = -CANE_LENGTH + 0.03;
+  g.add(stick, handle, tip);
+  return g;
+}

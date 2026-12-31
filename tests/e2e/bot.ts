@@ -9,6 +9,7 @@ export interface Debug {
   readonly position: { x: number; z: number };
   readonly beat: number;
   readonly props: { type: string; x: number; y: number; z: number }[];
+  moveTo(x: number, z: number): void;
   tuning: Tuning;
   level: Level;
 }

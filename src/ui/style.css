@@ -80,6 +80,13 @@ body[data-device=gamepad] .for-keyboard, body:not([data-device=gamepad]) .for-ga
 .speech.show { opacity: 1; animation: say .22s cubic-bezier(.3, 1.8, .5, 1); }
 @keyframes say { from { transform: translate(-50%, -80%) scale(.5); } }
 
+/* Remedios habla en su verde, para distinguirla de un vistazo. */
+.speech.nurse, .speech.nurse::after { background: #d9f4ee; }
+.diaper { margin-top: 6px; font-weight: 800; font-size: 14px; color: var(--cream); -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; }
+.offer { position: absolute; display: none; align-items: center; gap: 8px; transform: translate(-50%, 16px); font: 400 17px var(--display); color: #fff; white-space: nowrap; -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; }
+.offer.show { display: flex; }
+.offer kbd { -webkit-text-stroke: 0; }
+
 .rescue { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; }
 .rescue.show { display: block; }
 .arrow { position: absolute; left: -48px; top: -48px; width: 96px; height: 96px; background: var(--red); clip-path: polygon(0 30%, 50% 30%, 50% 0, 100% 50%, 50% 100%, 50% 70%, 0 70%); filter: brightness(1.15); }

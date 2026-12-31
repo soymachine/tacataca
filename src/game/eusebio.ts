@@ -4,7 +4,7 @@ import type { GameState } from '../core/player';
 import { hasWalker, isTurbo } from '../core/player';
 import type { RagdollPart } from './physics';
 import { Rig } from './rig';
-import { buildWalker, GRIP } from './walker';
+import { buildCane, buildWalker, CANE_LENGTH, GRIP } from './walker';
 
 /**
  * Eusebio: modelo con esqueleto. La pose se calcula en cada fotograma: el tronco
@@ -70,6 +70,7 @@ export async function loadEusebio(): Promise<Eusebio> {
 export class Eusebio {
   readonly view = new THREE.Group();
   readonly walker = buildWalker();
+  private readonly cane = buildCane();
   readonly parts: RagdollPart[];
   /** Sistema del personaje: x adelante. */
   private readonly root = new THREE.Group();
@@ -84,7 +85,7 @@ export class Eusebio {
   constructor(model: THREE.Object3D) {
     model.rotation.y = Math.PI / 2;
     model.scale.setScalar(SCALE);
-    this.root.add(model, this.walkerNode);
+    this.root.add(model, this.walkerNode, this.cane);
     this.view.add(this.root, this.walker, this.stars);
     this.rig = new Rig(this.root, model);
     this.mouth = prepareMesh(model);
@@ -134,6 +135,13 @@ export class Eusebio {
     }
     this.walker.visible = hasWalker(s) || thrown !== null;
 
+    this.cane.visible = s.support === 'cane';
+    if (weight > 0.5) {
+      // Al caer, el bastón queda tumbado a su lado.
+      this.cane.position.set(-0.2, 0.05, 0.6);
+      this.cane.rotation.set(0, 0.4, Math.PI / 2);
+    }
+
     this.stars.visible = weight === 1 && s.motionTime > 0.5;
     if (this.stars.visible) {
       this.headPosition(this.stars.position);
@@ -174,6 +182,10 @@ export class Eusebio {
       headPitch = pitch * 0.4;
       headRoll = roll * 0.4;
       rig.hips.z += side * lean * 0.12;
+    } else if (s.motion === 'held') {
+      // Aguanta la bronca mirando al suelo.
+      headPitch = 0.3;
+      headRoll = 0.12 * Math.sin(time * 2.5);
     } else if (s.phase === 'accident') {
       pitch = 0.3;
       roll = 0.02 * Math.sin(time * 30);
@@ -254,6 +266,7 @@ export class Eusebio {
       rig.reach(`${side}Arm`, `${side}ForeArm`, `${side}Hand`, wrist, elbowOut);
       this.poseHand(side, sign, fingers, palm, curl);
     };
+    if (side === 'Right') this.holdCane(s, m);
     if (s.motion === 'stumble') {
       const a = -sign * m.time * 19;
       const out = new THREE.Vector3(Math.cos(a) * 0.3, Math.sin(a) * 0.3 + 0.05, sign * 0.26);
@@ -261,6 +274,9 @@ export class Eusebio {
     } else if (s.phase === 'accident') {
       const belt = rig.position('Hips').add(new THREE.Vector3(0.27, 0.0, sign * 0.1));
       hold(belt, new THREE.Vector3(0.1, -0.9, -sign * 0.4), new THREE.Vector3(-1, 0, 0), 0.3);
+    } else if (s.support === 'cane' && side === 'Right') {
+      const across = new THREE.Vector3(1, -0.3, 0).normalize();
+      hold(this.cane.position.clone().addScaledVector(across, -0.09).add(new THREE.Vector3(0, 0.06, 0)), across, new THREE.Vector3(0, -1, 0), 0.8);
     } else if (m.seated > 0.5) {
       const knee = rig.position(`${side}UpLeg`).add(new THREE.Vector3(0.2, 0.13, sign * 0.03));
       hold(knee, new THREE.Vector3(1, -0.25, 0), new THREE.Vector3(0, -1, 0), 0.25);
@@ -275,6 +291,17 @@ export class Eusebio {
       wrist.y += 0.075;
       hold(wrist, across, new THREE.Vector3(0, -1, 0), 0.75);
     }
+  }
+
+  /** La contera avanza con el paso y se queda plantada mientras el cuerpo pasa. */
+  private holdCane(s: GameState, m: { moving: number; fast: boolean }): void {
+    const phase = THREE.MathUtils.euclideanModulo(s.gait, 1);
+    const range = (m.fast ? 0.18 : 0.13) * m.moving;
+    const air = Math.max(0, (phase - 0.5) * 2);
+    const tip = phase < 0.5 ? range * (1 - 4 * phase) : -range * Math.cos(Math.PI * air);
+    const lift = Math.sin(Math.PI * air) * 0.07 * m.moving;
+    this.cane.position.set(0.36 + tip * 0.4, CANE_LENGTH + lift, 0.36);
+    this.cane.rotation.set(0, 0, Math.atan2(tip * 0.6, CANE_LENGTH));
   }
 
   /** Orienta la mano y cierra los dedos `curl` radianes por falange. */

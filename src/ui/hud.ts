@@ -1,5 +1,5 @@
 import { hasWalker, isTurbo, type GameState } from '../core/player';
-import type { BoneId } from '../core/types';
+import type { BoneId, ItemType } from '../core/types';
 import type { Tuning } from '../core/tuning';
 import { el, keycap } from './dom';
 import { t } from './i18n';
@@ -11,7 +11,8 @@ export interface ScreenPoint {
 
 export class Hud {
   private readonly bladderFill = el('i');
-  private readonly bladder = el('div', 'bladder', el('span', 'label', t('bladder')), el('div', 'tube', this.bladderFill));
+  private readonly diaper = el('div', 'diaper');
+  private readonly bladder = el('div', 'bladder', el('span', 'label', t('bladder')), el('div', 'tube', this.bladderFill), this.diaper);
   private readonly distance = el('div', 'distance');
   private readonly bones = el('ul', 'bones');
   private readonly bubble = el('i', 'bubble');
@@ -24,13 +25,17 @@ export class Hud {
   private readonly muted = el('div', 'muted', t('soundBlocked'));
   private readonly rescue = el('div', 'rescue', this.arrow, el('div', 'rescue-label', this.rescueKeys, el('span', '', t('push'))));
   private readonly speech = el('div', 'speech');
+  private readonly nurseSpeech = el('div', 'speech nurse');
+  private readonly offerText = el('span');
+  private readonly offer = el('div', 'offer', keycap(t('keyGrab'), t('padGrab')), this.offerText);
   private readonly turboBanner = el('div', 'turbo-banner', t('turbo'));
   private readonly root = el(
     'div', 'hud', this.bladder, this.distance, this.bones,
-    el('div', 'dash', this.level, this.rhythm), this.rescue, this.speech, this.turboBanner, this.muted,
+    el('div', 'dash', this.level, this.rhythm), this.rescue, this.speech, this.nurseSpeech, this.offer, this.turboBanner, this.muted,
     el('div', 'keys', el('span', 'for-keyboard', t('hintKeys')), el('span', 'for-gamepad', t('hintPad'))),
   );
   private speechUntil = 0;
+  private nurseUntil = 0;
   private shownBones = '';
 
   constructor(parent: HTMLElement) {
@@ -62,6 +67,9 @@ export class Hud {
       this.shownBones = bones;
       this.bones.replaceChildren(...s.bones.map((b: BoneId) => el('li', '', el('strong', '', t(`bone.${b}`)), el('span', '', t(`effect.${b}`)))));
     }
+    this.diaper.textContent = s.diaper === 'none' ? '' : t(`diaper.${s.diaper}`);
+    this.diaper.dataset.state = s.diaper;
+    if (time > this.nurseUntil) this.nurseSpeech.classList.remove('show');
     if (time > this.speechUntil) this.speech.classList.remove('show');
   }
 
@@ -86,6 +94,26 @@ export class Hud {
     this.speechUntil = time + seconds;
   }
 
+  nurseSay(text: string, time: number, seconds: number): void {
+    this.nurseSpeech.textContent = text;
+    this.nurseSpeech.classList.add('show');
+    this.nurseUntil = time + seconds;
+  }
+
+  placeNurseSpeech(at: ScreenPoint): void {
+    this.nurseSpeech.style.left = `${at.x}px`;
+    this.nurseSpeech.style.top = `${at.y}px`;
+  }
+
+  /** Cartel sobre lo que se puede coger; null lo esconde. */
+  offerItem(item: ItemType | null, at?: ScreenPoint): void {
+    this.offer.classList.toggle('show', item !== null);
+    if (!item || !at) return;
+    this.offerText.textContent = t(`grab.${item}`);
+    this.offer.style.left = `${at.x}px`;
+    this.offer.style.top = `${at.y}px`;
+  }
+
   /** En pleno tropiezo la flecha manda: fuera bocadillos. */
   hush(): void {
     this.speechUntil = 0;
@@ -106,7 +134,7 @@ export class Hud {
   }
 
   reset(): void {
-    this.speechUntil = 0;
+    this.speechUntil = this.nurseUntil = 0;
     this.hideRescue();
   }
 }

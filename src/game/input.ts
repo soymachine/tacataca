@@ -9,6 +9,7 @@ const KEYS: Record<string, 'up' | 'down' | 'left' | 'right' | 'rush'> = {
 
 export interface Actions {
   tap(performanceTime: number): void;
+  grab(): void;
   restart(): void;
   togglePanel(): void;
   anyKey(): void;
@@ -32,6 +33,7 @@ export class Input {
       if (e.repeat) return;
       if (e.code in KEYS) this.held.add(e.code);
       if (e.code === 'Space') actions.tap(e.timeStamp);
+      if (e.code === 'KeyE') actions.grab();
       if (e.code === 'KeyR') actions.restart();
       actions.anyKey();
     });

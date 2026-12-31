@@ -1,9 +1,10 @@
 import type { Surface, Vec2 } from '../core/types';
+import type { WorldPlan } from '../core/world';
 import raw from './level.json';
 
 export type PropType = keyof typeof raw.propTypes;
 
-export interface Level {
+export interface Level extends WorldPlan {
   length: number;
   halfWidth: number;
   start: Vec2;
