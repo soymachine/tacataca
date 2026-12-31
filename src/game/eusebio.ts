@@ -4,7 +4,7 @@ import type { GameState } from '../core/player';
 import { hasWalker, isTurbo } from '../core/player';
 import type { Denture } from '../core/types';
 import type { RagdollPart } from './physics';
-import { Rig } from './rig';
+import { FINGERS, lean, plainTexture, Rig, SIDES, SPINE, type Side } from './rig';
 import { buildMouth, type Mouth } from './teeth';
 import { buildCane, buildWalker, CANE_LENGTH, GRIP } from './walker';
 
@@ -20,11 +20,6 @@ const CROUCH = 0.035;
 /** Recorrido del pie a cada lado del cuerpo: coincide con la zancada de las reglas. */
 const FOOT_SWING = { walk: 0.19, rush: 0.18, turbo: 0.235 };
 const DOWN = new THREE.Vector3(0, -1, 0);
-const SPINE = ['Hips', 'Spine', 'Spine1', 'Spine2'] as const;
-const FINGERS = ['Index', 'Middle', 'Ring'] as const;
-const SIDES = [['Left', -1], ['Right', 1]] as const;
-
-type Side = (typeof SIDES)[number][0];
 
 /** Pieza del muñeco de trapo: el hueso que la define y los que arrastra. */
 interface Piece {
@@ -299,7 +294,7 @@ export class Eusebio {
     const elbowOut = new THREE.Vector3(-0.55, -0.35, sign * 0.75);
     const hold = (wrist: THREE.Vector3, fingers: THREE.Vector3, palm: THREE.Vector3, curl: number): void => {
       rig.reach(`${side}Arm`, `${side}ForeArm`, `${side}Hand`, wrist, elbowOut);
-      this.poseHand(side, sign, fingers, palm, curl);
+      rig.hand(side, sign, fingers, palm, curl);
     };
     if (side === 'Right') this.holdCane(s, m);
     if (s.motion === 'stumble') {
@@ -337,20 +332,6 @@ export class Eusebio {
     const lift = Math.sin(Math.PI * air) * 0.07 * m.moving;
     this.cane.position.set(0.36 + tip * 0.4, CANE_LENGTH + lift, 0.36);
     this.cane.rotation.set(0, 0, Math.atan2(tip * 0.6, CANE_LENGTH));
-  }
-
-  /** Orienta la mano y cierra los dedos `curl` radianes por falange. */
-  private poseHand(side: Side, sign: number, fingers: THREE.Vector3, palm: THREE.Vector3, curl: number): void {
-    const { rig } = this;
-    const restFingers = rig.span(`${side}Hand`, `${side}HandMiddle1`);
-    // En reposo las palmas miran a los muslos.
-    const from = basis(restFingers, new THREE.Vector3(0, 0, -sign));
-    const hand = basis(fingers, palm).multiply(from.invert());
-    rig.turn(`${side}Hand`, hand);
-    const axis = fingers.clone().cross(palm).normalize();
-    const bend = (amount: number): THREE.Quaternion => new THREE.Quaternion().setFromAxisAngle(axis, amount).multiply(hand);
-    for (const finger of FINGERS) for (let i = 1; i <= 3; i++) rig.turn(`${side}Hand${finger}${i}`, bend(curl * i));
-    for (let i = 1; i <= 3; i++) rig.turn(`${side}HandThumb${i}`, bend(curl * 0.4 * i));
   }
 
   private followRagdoll(weight: number, ragdoll: (name: string) => { p: THREE.Vector3; q: THREE.Quaternion } | null): void {
@@ -400,21 +381,10 @@ export class Eusebio {
   }
 }
 
-/** Giro del tronco: cabeceo hacia delante, balanceo hacia su derecha y guiñada. */
-function lean(amount: number, pitch: number, roll: number, yaw: number): THREE.Quaternion {
-  return new THREE.Quaternion().setFromEuler(new THREE.Euler(roll * amount, yaw, -pitch * amount, 'YXZ'));
-}
-
 function localFall(s: GameState): { forward: number; side: number } {
   const c = Math.cos(s.heading);
   const n = Math.sin(s.heading);
   return { forward: s.fallDir.x * c + s.fallDir.z * n, side: -s.fallDir.x * n + s.fallDir.z * c };
-}
-
-function basis(along: THREE.Vector3, facing: THREE.Vector3): THREE.Quaternion {
-  const x = along.clone().normalize();
-  const y = facing.clone().addScaledVector(x, -facing.dot(x)).normalize();
-  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)));
 }
 
 interface FaceShape {
@@ -448,13 +418,7 @@ function prepareMesh(model: THREE.Object3D): (shape: FaceShape) => void {
   for (const m of meshes) {
     m.castShadow = m.receiveShadow = true;
     m.frustumCulled = false;
-    // Los trozos de textura van pegados: con mipmaps se mezclan y salen grietas.
-    const { map } = m.material as THREE.MeshStandardMaterial;
-    if (map) {
-      map.generateMipmaps = false;
-      map.minFilter = THREE.LinearFilter;
-      map.needsUpdate = true;
-    }
+    plainTexture(m);
     const at = m.geometry.getAttribute('position');
     const open = new Float32Array(at.count * 3);
     const brows = new Float32Array(at.count * 3);

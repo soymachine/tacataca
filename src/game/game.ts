@@ -17,6 +17,7 @@ import { Effects } from './effects';
 import type { Eusebio } from './eusebio';
 import { buildHallway } from './hallway';
 import { Input } from './input';
+import type { Cast } from './cast';
 import { Residents } from './residents';
 import { Physics } from './physics';
 
@@ -41,9 +42,9 @@ const CLOSEUP = { wake: 4, swap: 1.5 };
 const CLOSEUP_DISTANCE = 2.1;
 const CLOSEUP_DIR = new THREE.Vector3(0.45, 0.04, 0.9).normalize();
 
-const DUEL_DISTANCE = 7.6;
+const DUEL_DISTANCE = 8.4;
 /** Cuánto baja el punto de mira para que las réplicas no los tapen. */
-const DUEL_LOOK_Y = -0.1;
+const DUEL_LOOK_Y = 0.35;
 const DUEL_DIR = new THREE.Vector3(0.5, 0.55, 0.95).normalize();
 
 interface Transform {
@@ -60,7 +61,7 @@ export class Game {
   private readonly sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
   private readonly hallway = buildHallway(this.level);
   private readonly effects = new Effects();
-  private readonly residents = new Residents();
+  private readonly residents: Residents;
   private readonly tuning = loadTuning();
   private readonly hud: Hud;
   private readonly panel: TuningPanel;
@@ -100,7 +101,8 @@ export class Game {
   private readonly focus = new THREE.Vector3();
   private cameraDistance = CAMERA_FAR;
 
-  constructor(parent: HTMLElement, private readonly screens: Screens, private readonly eusebio: Eusebio) {
+  constructor(parent: HTMLElement, private readonly screens: Screens, private readonly eusebio: Eusebio, cast: Cast) {
+    this.residents = new Residents(cast);
     const params = new URLSearchParams(location.search);
     this.seed = Number(params.get('seed') ?? NaN);
     if (!Number.isFinite(this.seed)) this.seed = Date.now() % 1_000_000;
@@ -600,9 +602,7 @@ export class Game {
     const own = s.items.find((i) => i.denture === 'own');
     this.hud.update(s, this.tuning, this.level.bathroom.x - x, this.time, own ? Math.hypot(own.x - at.x, own.z - at.z) : null, this.goals(at));
     this.hud.placeSpeech(this.project(this.eusebio.headPosition(new THREE.Vector3())));
-    this.hud.placeVoice('nurse', this.project(this.residents.nurseHead(new THREE.Vector3())));
-    this.hud.placeVoice('virtudes', this.project(this.residents.virtudesHead(new THREE.Vector3())));
-    this.hud.placeVoice('borja', this.project(this.residents.borjaHead(new THREE.Vector3())));
+    for (const who of ['nurse', 'virtudes', 'borja'] as const) this.hud.placeVoice(who, this.project(this.residents.head(who, new THREE.Vector3())));
     if (s.virtudes?.duel?.answer === null) this.hud.duelLeft(1 - s.motionTime / this.tuning.duelSeconds);
     const item = nearestItem(s, at, this.tuning);
     const near = item ? null : nearestStation(s, at, this.tuning);

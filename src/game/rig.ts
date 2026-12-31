@@ -4,6 +4,11 @@ type V3 = THREE.Vector3;
 type Quat = THREE.Quaternion;
 
 const PREFIX = 'mixamorig';
+export const SPINE = ['Hips', 'Spine', 'Spine1', 'Spine2'] as const;
+export const FINGERS = ['Index', 'Middle', 'Ring'] as const;
+/** Cada lado con su signo en z. */
+export const SIDES = [['Left', -1], ['Right', 1]] as const;
+export type Side = (typeof SIDES)[number][0];
 const IDENTITY = new THREE.Quaternion();
 
 interface Joint {
@@ -93,6 +98,18 @@ export class Rig {
     this.point(lower, end, hand.sub(elbow));
   }
 
+  /** Orienta la mano y cierra los dedos `curl` radianes por falange. */
+  hand(side: Side, sign: number, fingers: V3, palm: V3, curl: number): void {
+    // En reposo las palmas miran a los muslos.
+    const from = basis(this.span(`${side}Hand`, `${side}HandMiddle1`), new THREE.Vector3(0, 0, -sign));
+    const hand = basis(fingers, palm).multiply(from.invert());
+    this.turn(`${side}Hand`, hand);
+    const axis = fingers.clone().cross(palm).normalize();
+    const bend = (amount: number): Quat => new THREE.Quaternion().setFromAxisAngle(axis, amount).multiply(hand);
+    for (const finger of FINGERS) for (let i = 1; i <= 3; i++) this.turn(`${side}Hand${finger}${i}`, bend(curl * i));
+    for (let i = 1; i <= 3; i++) this.turn(`${side}HandThumb${i}`, bend(curl * 0.4 * i));
+  }
+
   /** Vuelca la pose a los huesos de verdad. */
   apply(): void {
     this.joint('Hips').bone.position.copy(this.hips).applyMatrix4(this.toBones);
@@ -118,4 +135,24 @@ export class Rig {
 
 function short(o: THREE.Object3D): string {
   return o.name.replace(PREFIX, '').replace(':', '');
+}
+
+/** Giro del tronco: cabeceo hacia delante, balanceo hacia su derecha y guiñada. */
+export function lean(amount: number, pitch: number, roll: number, yaw: number): THREE.Quaternion {
+  return new THREE.Quaternion().setFromEuler(new THREE.Euler(roll * amount, yaw, -pitch * amount, 'YXZ'));
+}
+
+function basis(along: THREE.Vector3, facing: THREE.Vector3): THREE.Quaternion {
+  const x = along.clone().normalize();
+  const y = facing.clone().addScaledVector(x, -facing.dot(x)).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)));
+}
+
+/** Los trozos de textura van pegados: con mipmaps se mezclan y salen grietas. */
+export function plainTexture(m: THREE.Mesh): void {
+  const { map } = m.material as THREE.MeshStandardMaterial;
+  if (!map) return;
+  map.generateMipmaps = false;
+  map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
 }

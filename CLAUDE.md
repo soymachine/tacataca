@@ -20,7 +20,7 @@ Publicación: `.github/workflows/publicar.yml` sube `dist/` a GitHub Pages con c
 
 - `src/core/` reglas puras. Sin Three.js, DOM ni `Math.random` (lo vigila su `tsconfig.json`). Recibe entrada, suelo y tiempo; devuelve eventos.
 - `src/data/` valores (`tuning.json`), niveles y sonidos. `lunes.json` es el día completo (`core/day.ts`); `pasillo.json`, el prototipo, se juega con `?pasillo`. Ningún número de juego en el código.
-- `src/game/rig.ts` mueve el esqueleto con giros sobre la postura original; `eusebio.ts` decide la pose.
+- `src/game/rig.ts` mueve el esqueleto con giros sobre la postura original; `eusebio.ts` decide la pose y `cast.ts` (`Puppet`) mueve a Virtudes, Borja y Remedios, cuyas poses están en `family.ts`.
 - `src/game/` escena, cámara, Eusebio, Rapier y bucle a paso fijo. Rapier mueve y avisa de choques; `core` decide qué significan.
 - `src/audio/` reloj de pulsos, música y efectos.
 - `src/ui/` indicadores, carteles y panel F1 (HTML/CSS). `src/locales/` textos.

@@ -1,177 +1,114 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Borja } from '../core/borja';
+import type { GameState } from '../core/player';
+import type { Tuning } from '../core/tuning';
 import type { Virtudes } from '../core/virtudes';
-import { ball, box, clay, limb, mesh } from './shapes';
+import type { Nurse } from '../core/world';
+import type { Puppet } from './cast';
+import { SIDES } from './rig';
+import { box, clay, limb, mesh } from './shapes';
 import { buildTeeth } from './teeth';
 
-// De formas simples, como Remedios, hasta que tengan su propio modelo. Miran hacia +x.
-type Vec = [number, number, number];
-const at = <T extends THREE.Object3D>(o: T, [x, y, z]: Vec): T => {
-  o.position.set(x, y, z);
-  return o;
-};
-
-function eyes(head: THREE.Group, front: number, y: number, lid: number, brow: number): void {
-  for (const side of [-1, 1]) {
-    head.add(at(ball(0.05, clay(0xffffff)), [front, y, side * 0.09]), at(ball(0.022, clay(0x2b2523)), [front + 0.044, y, side * 0.085]));
-    const b = at(box(0.03, 0.028, 0.11, clay(brow)), [front + 0.025, y + 0.08, side * 0.095]);
-    b.rotation.x = side * lid;
-    head.add(b);
-  }
-}
+/** Giro que falta para mirar a un ángulo, por el lado corto. */
+const toward = (now: number, wanted: number): number => Math.atan2(Math.sin(wanted - now), Math.cos(wanted - now));
 
 /** Doña Virtudes, en su sillón, haciendo punto y esperando víctima. */
 export class VirtudesView {
   readonly group = new THREE.Group();
-  private readonly head = new THREE.Group();
-  private readonly mouth: THREE.Mesh;
-  private readonly hands: THREE.Object3D[] = [];
-  private readonly arm = new THREE.Group();
+  private readonly knitting = new THREE.Group();
+  private look = 0;
 
-  constructor() {
+  constructor(private readonly puppet: Puppet) {
     const velvet = clay(0x4f7f8f);
-    const dress = clay(0x7a4a96);
-    const skin = clay(0xe8b696);
-    const hair = clay(0xd9cfe8);
+    const soft = (x: number, y: number, z: number, px: number, py: number, pz: number): void => {
+      const m = mesh(new RoundedBoxGeometry(x, y, z, 3, 0.09), velvet);
+      m.position.set(px, py, pz);
+      this.group.add(m);
+    };
+    // Asiento corto: las piernas le cuelgan por delante.
+    soft(0.56, 0.42, 0.95, -0.12, 0.24, 0);
+    soft(0.24, 1.3, 1.02, -0.42, 0.7, 0);
+    for (const s of [-1, 1]) soft(0.6, 0.3, 0.18, -0.1, 0.58, s * 0.53);
+
     const wool = clay(0xe0607a);
-    const soft = (x: number, y: number, z: number, m: THREE.Material): THREE.Mesh => mesh(new RoundedBoxGeometry(x, y, z, 3, 0.09), m);
-    this.group.add(at(soft(0.85, 0.4, 0.9, velvet), [0, 0.25, 0]), at(soft(0.24, 1.25, 0.95, velvet), [-0.38, 0.68, 0]));
-    for (const s of [-1, 1]) this.group.add(at(soft(0.8, 0.28, 0.2, velvet), [0.02, 0.6, s * 0.46]));
-
-    const chest = at(ball(0.3, dress), [-0.08, 0.86, 0]);
-    chest.scale.set(0.95, 1.15, 1.05);
-    const lap = at(limb(0.21, 0.24, dress), [0.18, 0.55, 0]);
-    lap.rotation.x = Math.PI / 2;
-    this.group.add(chest, lap);
+    const piece = box(0.04, 0.24, 0.26, wool);
+    piece.position.y = -0.12;
+    this.knitting.add(piece);
     for (const s of [-1, 1]) {
-      const shin = at(limb(0.075, 0.26, skin), [0.42, 0.28, s * 0.13]);
-      const slipper = at(ball(0.1, wool), [0.5, 0.08, s * 0.13]);
-      slipper.scale.set(1.5, 0.7, 0.9);
-      const hand = at(ball(0.075, skin), [0.32, 0.86, s * 0.1]);
-      const needle = at(limb(0.012, 0.34, clay(0xe6b655)), [0.02, 0.1, -s * 0.03]);
-      needle.rotation.x = s * 0.7;
-      hand.add(needle);
-      this.hands.push(hand);
-      const sleeve = at(limb(0.08, 0.24, dress), [0.12, 0.88, s * 0.24]);
-      sleeve.rotation.set(-s * 0.5, 0, 1.2);
-      this.group.add(shin, slipper, hand, sleeve);
+      const needle = limb(0.012, 0.36, clay(0xe6b655));
+      needle.rotation.x = s * 1.1;
+      this.knitting.add(needle);
     }
-    this.group.add(at(box(0.05, 0.26, 0.24, wool), [0.36, 0.72, 0]));
-    // Collar de perlas: ella no se sienta a insultar de cualquier manera.
-    for (let i = -3; i <= 3; i++) this.group.add(at(ball(0.032, clay(0xffffff)), [0.2 - Math.abs(i) * 0.02, 1.08 + Math.abs(i) * 0.014, i * 0.055]));
+    this.group.add(puppet.view, this.knitting);
+  }
 
-    this.head.position.set(-0.02, 1.36, 0);
-    const skull = ball(0.25, skin);
-    const mane = at(ball(0.285, hair), [-0.07, 0.07, 0]);
-    this.head.add(skull, mane, at(ball(0.16, hair), [-0.1, 0.34, 0]));
-    for (const s of [-1, 0, 1]) this.head.add(at(ball(0.1, hair), [0.1, 0.23, s * 0.12]));
-    const nose = at(ball(0.055, clay(0xd99a80)), [0.26, -0.03, 0]);
-    this.mouth = at(ball(0.06, clay(0xc22f55)), [0.215, -0.135, 0]);
-    this.mouth.scale.set(0.5, 0.35, 1);
-    this.head.add(nose, this.mouth);
-    eyes(this.head, 0.2, 0.045, 0.4, 0x8d7fa0);
-    const rims = clay(0xc22f55);
-    for (const s of [-1, 1]) {
-      const rim = at(mesh(new THREE.TorusGeometry(0.078, 0.013, 8, 24), rims), [0.262, 0.04, s * 0.09]);
-      rim.rotation.y = Math.PI / 2;
-      this.head.add(rim, at(ball(0.035, clay(0xffd23f)), [0, -0.08, s * 0.26]));
-    }
-    this.group.add(this.head);
-
-    // El dedo acusador, que solo sale al discutir.
-    const forearm = at(limb(0.065, 0.26, skin), [0.16, 0, 0]);
-    forearm.rotation.z = Math.PI / 2;
-    const finger = at(limb(0.024, 0.12, skin), [0.46, 0, 0]);
-    finger.rotation.z = Math.PI / 2;
-    this.arm.add(forearm, at(ball(0.08, skin), [0.35, 0, 0]), finger);
-    this.arm.position.set(0.08, 1.02, 0.28);
-    this.group.add(this.arm);
+  head(target: THREE.Vector3): THREE.Vector3 {
+    return target.copy(this.group.position).add(new THREE.Vector3(0, 1.72, 0));
   }
 
   update(v: Virtudes | null, time: number, eusebio: { x: number; z: number }): void {
     this.group.visible = v !== null;
     if (!v) return;
     this.group.position.set(v.x, 0, v.z);
-    const angry = v.duel !== null;
     // El sillón mira al pasillo; la cabeza sigue a la presa.
     this.group.rotation.y = -Math.PI / 2;
-    const aim = -Math.atan2(eusebio.z - v.z, eusebio.x - v.x) + Math.PI / 2;
-    const turn = THREE.MathUtils.clamp(Math.atan2(Math.sin(aim), Math.cos(aim)), -1.3, 1.3);
-    this.head.rotation.y += (turn - this.head.rotation.y) * 0.12;
-    this.head.rotation.z = angry ? 0.06 * Math.sin(time * 9) : 0.05 * Math.sin(time * 1.4) - 0.08;
-    this.mouth.scale.y = angry ? 0.5 + 0.7 * Math.abs(Math.sin(time * 10)) : 0.35;
-    this.arm.visible = angry;
-    this.arm.rotation.set(0, turn, 0.25 + 0.2 * Math.sin(time * 12));
-    this.hands.forEach((h, i) => (h.position.y = 0.86 + (angry ? 0 : 0.025 * Math.sin(time * 8 + i * Math.PI))));
+    const angry = v.duel !== null;
+    const aim = THREE.MathUtils.clamp(toward(this.group.rotation.y, -Math.atan2(eusebio.z - v.z, eusebio.x - v.x)), -1.2, 1.2);
+    this.look += (aim - this.look) * 0.12;
+
+    const { rig } = this.puppet;
+    rig.reset();
+    this.puppet.sit(0.62);
+    this.puppet.torso({
+      pitch: angry ? 0.16 : 0.02,
+      yaw: angry ? this.look * 0.4 : 0,
+      headYaw: this.look,
+      headPitch: angry ? 0.05 * Math.sin(time * 11) : 0.12,
+      headRoll: angry ? 0.07 * Math.sin(time * 8) : 0.04 * Math.sin(time * 1.4),
+    });
+    for (const [side, sign] of SIDES) {
+      const accusing = angry && (sign > 0 ? this.look <= 0 : this.look > 0);
+      if (accusing) {
+        const c = Math.cos(this.look);
+        const n = -Math.sin(this.look) * sign;
+        this.puppet.point(side, sign, [0.36 * c, 0.02 + 0.05 * Math.sin(time * 12), 0.36 * n], [c, 0.08, n]);
+      } else {
+        const stitch = 0.02 * Math.sin(time * 8 + sign);
+        this.puppet.arm(side, sign, [0.28, -0.2 + (angry ? 0 : stitch), -0.06], [0.75, 0.1, -0.65], [0, -1, 0], 0.7);
+      }
+    }
+    const free = rig.position('LeftHandMiddle1').add(rig.position('RightHandMiddle1')).multiplyScalar(0.5);
+    this.knitting.visible = !angry;
+    this.knitting.position.copy(free).add(new THREE.Vector3(0.03, 0.02, 0));
+    rig.apply();
   }
 }
 
 /** Borja: gomina, jersey a los hombros y la mano muy larga. */
 export class BorjaView {
   readonly group = new THREE.Group();
-  private readonly body = new THREE.Group();
-  private readonly legs: THREE.Object3D[] = [];
-  private readonly arms: THREE.Object3D[] = [];
   private readonly loot = new THREE.Group();
   private readonly gold = buildTeeth('gold').group;
-  private last = new THREE.Vector2();
+  private readonly last = new THREE.Vector2();
   private walked = 0;
 
-  constructor() {
-    const polo = clay(0xf29bb0);
-    const jumper = clay(0x2c5a8c);
-    const chino = clay(0xd8c49a);
-    const skin = clay(0xe8a878);
-    const hair = new THREE.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.25 });
-    const chest = at(limb(0.23, 0.36, polo), [0, 1.14, 0]);
-    const hips = at(limb(0.21, 0.08, chino), [0, 0.86, 0]);
-    this.body.add(chest, hips);
-    // El jersey, anudado: imprescindible.
-    const collar = at(mesh(new THREE.TorusGeometry(0.21, 0.075, 10, 24), jumper), [0, 1.45, 0]);
-    collar.rotation.x = Math.PI / 2;
-    this.body.add(collar);
-    for (const s of [-1, 1]) {
-      const sleeve = at(limb(0.055, 0.2, jumper), [0.23, 1.28, s * 0.05]);
-      sleeve.rotation.x = s * 0.25;
-      this.body.add(sleeve);
-    }
-
-    const head = at(new THREE.Group(), [0, 1.8, 0]);
-    const skull = ball(0.23, skin);
-    skull.scale.set(1, 1.1, 0.95);
-    const slick = at(ball(0.25, hair), [-0.07, 0.09, 0]);
-    slick.scale.set(1.05, 0.95, 1);
-    const quiff = at(ball(0.13, hair), [0.11, 0.24, 0]);
-    quiff.scale.set(1.1, 0.7, 1.4);
-    const smile = at(box(0.03, 0.05, 0.17, clay(0xffffff)), [0.2, -0.115, 0]);
-    head.add(skull, slick, quiff, at(ball(0.05, clay(0xd88f62)), [0.24, -0.02, 0]), smile);
-    eyes(head, 0.185, 0.05, -0.25, 0x3a2416);
-    this.body.add(head);
-
-    for (const s of [-1, 1]) {
-      const arm = at(new THREE.Object3D(), [0, 1.36, s * 0.26]);
-      arm.add(at(limb(0.075, 0.12, polo), [0, -0.08, 0]), at(limb(0.055, 0.28, skin), [0, -0.32, 0]), at(ball(0.08, skin), [0, -0.54, 0]));
-      this.arms.push(arm);
-      const leg = at(new THREE.Object3D(), [0, 0.82, s * 0.12]);
-      const loafer = at(ball(0.1, clay(0x6b3a1e)), [0.06, -0.74, 0]);
-      loafer.scale.set(1.6, 0.7, 0.9);
-      leg.add(at(limb(0.085, 0.52, chino), [0, -0.36, 0]), loafer);
-      this.legs.push(leg);
-      this.body.add(arm, leg);
-    }
-
-    // Lo que se lleva: billetes asomando y, si cae, la de oro en la mano.
+  constructor(private readonly puppet: Puppet) {
+    // Lo que se lleva: billetes asomando por el bolsillo y, si cae, la de oro en la mano.
     for (let i = 0; i < 4; i++) {
-      const note = at(box(0.02, 0.16, 0.1, clay(0x6fae6a)), [-0.12, 0.98 + (i % 2) * 0.03, 0.2 + i * 0.015]);
+      const note = box(0.02, 0.18, 0.11, clay(0x6fae6a));
+      note.position.set(0, (i % 2) * 0.03, i * 0.02);
       note.rotation.set(0.2 * i, 0.3 * i, 0.3 - 0.2 * i);
       this.loot.add(note);
     }
+    this.group.add(puppet.view);
+    puppet.attach('Hips', this.loot, [-0.05, 0.05, 0.27]);
     this.gold.scale.setScalar(2);
-    this.gold.position.set(0, -0.68, 0);
-    this.arms[1]?.add(this.gold);
-    this.body.add(this.loot);
-    this.group.add(this.body);
+    this.group.add(this.gold);
+  }
+
+  head(target: THREE.Vector3): THREE.Vector3 {
+    return target.copy(this.group.position).add(new THREE.Vector3(0, 2.5, 0));
   }
 
   update(b: Borja | null, time: number): void {
@@ -180,20 +117,98 @@ export class BorjaView {
     const moved = Math.hypot(b.x - this.last.x, b.z - this.last.y);
     this.last.set(b.x, b.z);
     if (moved < 0.5) this.walked += moved;
-    const swing = b.mode === 'searching' ? 0 : Math.sin(this.walked * 5.5) * 0.6;
-    this.group.position.set(b.x, Math.abs(swing) * 0.06, b.z);
-    const turn = Math.atan2(Math.sin(-b.heading - this.body.rotation.y), Math.cos(-b.heading - this.body.rotation.y));
-    this.body.rotation.y += turn * 0.2;
-    this.body.rotation.z = b.mode === 'searching' ? -0.22 : b.mode === 'leaving' ? -0.16 : 0;
+    this.group.position.set(b.x, 0, b.z);
+    this.group.rotation.y += toward(this.group.rotation.y, -b.heading) * 0.2;
     this.loot.visible = b.loot > 200;
     this.gold.visible = b.gold;
-    const [armL, armR] = this.arms;
-    const [legL, legR] = this.legs;
-    if (legL && legR) [legL.rotation.z, legR.rotation.z] = [swing, -swing];
-    if (!armL || !armR) return;
-    const reaching = b.mode === 'chasing';
-    // Registrar cajones es un trabajo a dos manos.
-    armL.rotation.z = b.mode === 'searching' ? 1.3 + 0.5 * Math.sin(time * 13) : reaching ? 1.5 + 0.15 * Math.sin(time * 9) : -swing;
-    armR.rotation.z = b.mode === 'searching' ? 1.3 - 0.5 * Math.sin(time * 13) : reaching ? 1.5 - 0.15 * Math.sin(time * 9) : b.gold ? 2.4 : swing;
+
+    const { puppet } = this;
+    puppet.rig.reset();
+    const searching = b.mode === 'searching';
+    const chasing = b.mode === 'chasing';
+    const cycle = this.walked / 1.15;
+    const swing = Math.sin(cycle * Math.PI * 2);
+    puppet.torso({
+      pitch: searching ? 0.3 : b.mode === 'leaving' ? 0.28 : chasing ? 0.2 : 0,
+      roll: searching ? 0 : swing * 0.05,
+      yaw: searching ? 0.15 * Math.sin(time * 3) : swing * 0.12,
+      // De vez en cuando mira por encima del hombro.
+      headYaw: searching ? 1.1 * Math.max(0, Math.sin(time * 1.1)) ** 6 : 0,
+      headPitch: searching ? 0.25 : -0.05,
+    });
+    puppet.walk(cycle, searching ? 0 : 0.26, 0.12);
+    for (const [side, sign] of SIDES) {
+      if (searching) puppet.arm(side, sign, [0.36 + 0.07 * Math.sin(time * 13 + sign * 1.5), -0.12 + 0.12 * Math.sin(time * 13 + sign * 1.5), -0.02], [1, -0.2, 0], [0, -1, 0], 0.4);
+      else if (chasing) puppet.arm(side, sign, [0.42, 0.02 + 0.05 * Math.sin(time * 9 + sign), 0], [1, 0.15, 0], [0, -1, 0], 0.35 + 0.3 * Math.sin(time * 9));
+      else if (b.gold && sign > 0) puppet.arm(side, sign, [0.12, 0.42, 0.1], [0.2, 1, 0], [1, 0, 0], 0.8);
+      else puppet.swing(side, sign, -sign * swing * 0.22);
+    }
+    this.gold.position.copy(puppet.rig.position('RightHandMiddle1')).add(new THREE.Vector3(0.02, 0.1, 0));
+    puppet.rig.apply();
+  }
+}
+
+/** Remedios, con su campo de visión pintado en el suelo. */
+export class NurseView {
+  readonly group = new THREE.Group();
+  readonly sight: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private shape = '';
+  private lastX = 0;
+  private walked = 0;
+
+  constructor(private readonly puppet: Puppet) {
+    this.group.add(puppet.view);
+    this.sight = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+    this.sight.rotation.x = -Math.PI / 2;
+    this.sight.position.y = 0.045;
+  }
+
+  head(target: THREE.Vector3): THREE.Vector3 {
+    return target.copy(this.group.position).add(new THREE.Vector3(0, 2.3, 0));
+  }
+
+  update(n: Nurse | null, s: GameState, t: Tuning, time: number, at: { x: number; z: number }): void {
+    this.group.visible = n !== null;
+    this.sight.visible = n !== null && n.calm === 0 && !n.holding && s.phase === 'playing';
+    if (!n) return;
+    const moved = Math.abs(n.x - this.lastX);
+    this.lastX = n.x;
+    if (moved < 0.5) this.walked += moved;
+    this.group.position.set(n.x, 0, n.z);
+    // Al reñir se encara con él; si no, mira por donde va.
+    const wanted = n.holding ? -Math.atan2(at.z - n.z, at.x - n.x) : n.facing > 0 ? 0 : Math.PI;
+    this.group.rotation.y += toward(this.group.rotation.y, wanted) * 0.18;
+
+    const { puppet } = this;
+    puppet.rig.reset();
+    const cycle = this.walked / 0.9;
+    const swing = Math.sin(cycle * Math.PI * 2);
+    puppet.torso({
+      pitch: n.holding ? 0.18 : 0.02 + 0.1 * n.suspicion,
+      roll: n.holding ? 0 : swing * 0.06,
+      yaw: n.holding ? 0 : swing * 0.1,
+      headPitch: n.holding ? 0.12 + 0.05 * Math.sin(time * 9) : 0,
+      headRoll: n.holding ? 0.06 * Math.sin(time * 7) : 0,
+    });
+    puppet.walk(n.holding ? 0 : cycle, n.holding ? 0 : 0.2, 0.08);
+    for (const [side, sign] of SIDES) {
+      if (n.holding && sign > 0) puppet.point(side, sign, [0.32, 0.12 + 0.07 * Math.sin(time * 14), -0.02], [0.9, 0.5, 0]);
+      else if (n.holding) puppet.arm(side, sign, [-0.02, -0.36, 0.14], [0.6, -0.5, -0.6], [0, -0.3, -1], 0.4); // En jarras.
+      else puppet.swing(side, sign, -sign * swing * 0.16);
+    }
+    puppet.rig.apply();
+
+    const shape = `${t.nurseSight}/${t.nurseAngle}`;
+    if (shape !== this.shape) {
+      this.shape = shape;
+      const half = (t.nurseAngle * Math.PI) / 180;
+      this.sight.geometry.dispose();
+      this.sight.geometry = new THREE.CircleGeometry(t.nurseSight, 32, -half, half * 2);
+    }
+    this.sight.position.x = n.x;
+    this.sight.position.z = n.z;
+    this.sight.rotation.z = n.facing > 0 ? 0 : Math.PI;
+    this.sight.material.color.setHex(0xffc24a).lerp(new THREE.Color(0xe0402f), n.suspicion);
+    this.sight.material.opacity = 0.28 + 0.3 * n.suspicion;
   }
 }
