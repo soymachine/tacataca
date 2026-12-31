@@ -1,0 +1,100 @@
+/** El formato de los datos del tablero. Está descrito para los agentes en el CLAUDE.md de la raíz. */
+export const ESTADOS = [
+  { id: 'ideas', nombre: 'Ideas', vacio: 'Nada apuntado todavía.' },
+  { id: 'hacer', nombre: 'Por hacer', vacio: 'Nada decidido y a la espera.' },
+  { id: 'curso', nombre: 'En curso', vacio: 'Nadie trabaja en nada ahora.' },
+  { id: 'revisar', nombre: 'Para revisar', vacio: 'Nada pendiente de tu visto bueno.' },
+  { id: 'hecho', nombre: 'Hecho', vacio: 'Aún no hay nada dado por bueno.' },
+] as const;
+export type Estado = (typeof ESTADOS)[number]['id'];
+export const TIPOS = [
+  { id: 'idea', nombre: 'Idea' },
+  { id: 'mejora', nombre: 'Mejora' },
+  { id: 'bug', nombre: 'Bug' },
+] as const;
+export type Tipo = (typeof TIPOS)[number]['id'];
+
+export type Novedad = { f: string; q: string; t: string };
+export type Campos = {
+  titulo: string;
+  texto: string;
+  tipo: Tipo;
+  estado: Estado;
+  area: string;
+  madre: string;
+  rama: string;
+  sesion: string;
+  enlace: string;
+};
+export type Tarjeta = Campos & { id: string; creado: string; tocado: string; novedades: Novedad[] };
+export type Area = { id: string; nombre: string; hay: string[]; falta: string[]; orden: number };
+export type Principal = { rama: string; entradas: { f: string; t: string }[] };
+
+type Crudo = Record<string, unknown>;
+const texto = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
+const lista = (v: unknown): Crudo[] =>
+  Array.isArray(v) ? v.filter((x): x is Crudo => typeof x === 'object' && x !== null) : [];
+/** Una frase por línea; se admite también una lista. */
+const frases = (v: unknown): string[] =>
+  (Array.isArray(v) ? v.map(texto) : texto(v).split('\n')).map((s) => s.replace(/^[-•]\s*/, '').trim()).filter(Boolean);
+
+/** Los datos los escriben varias manos: lo que falte o venga mal no debe romper la página. */
+export function leerTarjeta(id: string, d: Crudo): Tarjeta {
+  return {
+    id,
+    titulo: texto(d.titulo) || id,
+    texto: texto(d.texto),
+    tipo: TIPOS.find((t) => t.id === d.tipo)?.id ?? 'idea',
+    estado: ESTADOS.find((e) => e.id === d.estado)?.id ?? 'ideas',
+    area: texto(d.area),
+    madre: texto(d.madre),
+    rama: texto(d.rama),
+    sesion: texto(d.sesion),
+    enlace: texto(d.enlace),
+    creado: texto(d.creado),
+    tocado: texto(d.tocado),
+    novedades: lista(d.novedades).map((n) => ({ f: texto(n.f), q: texto(n.q), t: texto(n.t) })),
+  };
+}
+export const leerArea = (id: string, d: Crudo): Area => ({
+  id,
+  nombre: texto(d.nombre) || id,
+  hay: frases(d.hay),
+  falta: frases(d.falta),
+  orden: typeof d.orden === 'number' ? d.orden : 99,
+});
+export const leerPrincipal = (d: Crudo): Principal => ({
+  rama: texto(d.rama),
+  entradas: lista(d.entradas).map((e) => ({ f: texto(e.f), t: texto(e.t) })),
+});
+
+/** Una fecha sin hora se entiende como el mediodía de aquí, no como la medianoche de Londres. */
+export function momento(f: string): number {
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(f) ? `${f}T12:00:00` : f).getTime();
+}
+const DIA = 86_400_000;
+const formato = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const soloDia = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' });
+export function fecha(f: string): string {
+  const m = momento(f);
+  if (Number.isNaN(m)) return f || 'sin fecha';
+  return (f.length > 10 ? formato : soloDia).format(m);
+}
+
+/** Días enteros sin novedades de una tarjeta en curso, solo si pasan de dos. */
+export function parada(t: Tarjeta, ahora: number): number | null {
+  if (t.estado !== 'curso') return null;
+  const fechas = [t.creado, ...t.novedades.map((n) => n.f)].map(momento).filter((m) => !Number.isNaN(m));
+  if (!fechas.length) return null;
+  const dias = (ahora - Math.max(...fechas)) / DIA;
+  return dias > 2 ? Math.floor(dias) : null;
+}
+
+export const plano = (s: string): string => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+export function coincide(t: Tarjeta, busca: string): boolean {
+  const donde = plano([t.titulo, t.texto, t.rama, t.sesion, t.id, ...t.novedades.map((n) => n.t)].join(' '));
+  return plano(busca).split(/\s+/).every((p) => donde.includes(p));
+}
+export const nombreCorto = (titulo: string): string =>
+  plano(titulo).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48).replace(/-+$/, '') || 'tarjeta';
+export const nombreEstado = (e: string): string => ESTADOS.find((x) => x.id === e)?.nombre ?? e;

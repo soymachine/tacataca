@@ -1,0 +1,239 @@
+import { type Locator, type Page, expect, test } from '@playwright/test';
+import { type Semilla, simular } from './base-simulada';
+
+const hace = (dias: number): string => new Date(Date.now() - dias * 86_400_000).toISOString();
+const tarjeta = (d: Record<string, unknown>) => ({
+  texto: '', tipo: 'idea', estado: 'ideas', area: '', madre: '', rama: '', sesion: '', enlace: '',
+  creado: hace(5), tocado: hace(5), novedades: [{ f: hace(5), q: 'Sesión A', t: 'Tarjeta creada.' }], ...d,
+});
+const SEMILLA: Semilla = {
+  'areas/sonido': { nombre: 'Sonido', hay: 'Pasodoble\nPasos de goma', falta: 'Voces', orden: 1 },
+  'areas/vecinos': { nombre: 'Vecinos', hay: 'Doña Virtudes', falta: '', orden: 2 },
+  'estado/principal': { rama: 'main', entradas: [{ f: hace(1), t: 'Entró el plano' }, { f: hace(2), t: 'Entró la dentadura' }] },
+  'tarjetas/voces': tarjeta({ titulo: 'Voces con sílabas', area: 'sonido' }),
+  'tarjetas/gestos': tarjeta({ titulo: 'Gestos de los vecinos', tipo: 'mejora', estado: 'curso', area: 'vecinos', rama: 'claude/gestos', sesion: 'Sesión A', enlace: 'https://claude.ai/code/x' }),
+  'tarjetas/parpadeo': tarjeta({ titulo: 'Que parpadeen', tipo: 'mejora', area: 'vecinos', madre: 'gestos' }),
+  'tarjetas/mapa': tarjeta({ titulo: 'El plano corta la racha', tipo: 'bug', estado: 'curso', novedades: [{ f: hace(1), q: 'Sesión B', t: 'Localizado.' }] }),
+  'tarjetas/rara': { titulo: 'Solo título', estado: 'loquesea', area: 'perdida', novedades: 'mal' },
+};
+const abrir = async (page: Page, modo: 'bien' | 'sin-base' | 'falla' = 'bien', hash = ''): Promise<void> => {
+  await page.addInitScript(simular, { semilla: SEMILLA, modo });
+  await page.goto(`./${hash}`);
+};
+const col = (page: Page, id: string): Locator => page.locator(`[data-columna=${id}]`);
+const tar = (page: Page, id: string): Locator => page.locator(`[data-tarjeta="${id}"]`);
+const leer = (page: Page, ruta: string) =>
+  page.evaluate((r) => (window as unknown as { __leer(r: string): Record<string, never> | null }).__leer(r), ruta) as Promise<any>;
+const otra = (page: Page, ruta: string, d: Record<string, unknown>) =>
+  page.evaluate(([r, x]) => (window as unknown as { __otra(r: unknown, d: unknown): void }).__otra(r, x), [ruta, d]);
+const foto = (page: Page, nombre: string) =>
+  page.screenshot({ path: `test-results/capturas/${test.info().project.name}-${nombre}.png`, animations: 'disabled' });
+
+/** Arrastra de verdad: con ratón en ordenador, con el dedo (manteniendo pulsado) en móvil. */
+async function arrastrar(page: Page, id: string, a: string): Promise<void> {
+  await tar(page, id).scrollIntoViewIfNeeded();
+  const o = (await tar(page, id).boundingBox())!;
+  const x = o.x + o.width / 2;
+  const y = o.y + 24;
+  if (test.info().project.name === 'ordenador') {
+    const d = (await col(page, a).boundingBox())!;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 12, y + 8);
+    await page.mouse.move(d.x + d.width / 2, d.y + 120, { steps: 8 });
+    await foto(page, 'arrastrando');
+    await page.mouse.up();
+    return;
+  }
+  const cdp = await page.context().newCDPSession(page);
+  const dedo = (type: 'touchStart' | 'touchMove' | 'touchEnd', px = 0, py = 0) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: py }] });
+  const ancho = page.viewportSize()!.width;
+  await dedo('touchStart', x, y);
+  await page.waitForTimeout(350);
+  // En el borde, el tablero se desplaza solo hasta que la columna queda bajo el dedo.
+  for (let i = 0; i < 60; i++) {
+    const d = (await col(page, a).boundingBox())!;
+    if (d.x > 0 && d.x < ancho * 0.4) break;
+    await dedo('touchMove', ancho - 12 - (i % 2), y + 10);
+    await page.waitForTimeout(60);
+  }
+  await dedo('touchMove', ancho / 2, y + 30); // Lejos del borde, para que se pare.
+  await page.waitForTimeout(80);
+  await foto(page, 'arrastrando');
+  await page.waitForTimeout(80);
+  await dedo('touchEnd');
+}
+
+test('enseña columnas, datos de las tarjetas y avisos', async ({ page }) => {
+  const errores: string[] = [];
+  page.on('pageerror', (e) => errores.push(e.message));
+  await abrir(page);
+  await expect(tar(page, 'gestos')).toContainText('Vecinos');
+  await expect(tar(page, 'gestos')).toContainText('claude/gestos');
+  await expect(tar(page, 'gestos')).toContainText('Sesión A');
+  await expect(tar(page, 'gestos')).toContainText('Ha salido 1 tarjeta');
+  await expect(tar(page, 'parpadeo')).toContainText('Sale de «Gestos de los vecinos»');
+  await expect(tar(page, 'gestos')).toContainText('5 días sin novedades');
+  await expect(tar(page, 'mapa')).not.toContainText('sin novedades');
+  await expect(tar(page, 'voces')).not.toContainText('sin novedades');
+  await expect(col(page, 'ideas').locator('[data-tarjeta=rara]')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await foto(page, 'tablero');
+  expect(errores).toEqual([]);
+});
+
+test('crear, ver tras recargar y deshacer', async ({ page }) => {
+  await abrir(page);
+  await expect(tar(page, 'voces')).toBeAttached();
+  await page.getByRole('button', { name: /Nueva/ }).click();
+  await page.getByLabel('Título').fill('Bingo de los jueves: ¿línea?');
+  await page.getByLabel('Descripción').fill('Con Paquita.');
+  await page.locator('#f-tipo').click();
+  await page.getByRole('option', { name: 'Mejora' }).click();
+  await page.locator('#f-area').click();
+  await page.getByRole('option', { name: 'Vecinos' }).click();
+  await foto(page, 'formulario');
+  await page.getByRole('button', { name: 'Crear tarjeta' }).click();
+  await expect(tar(page, 'bingo-de-los-jueves-linea')).toContainText('Vecinos');
+  const d = await leer(page, 'tarjetas/bingo-de-los-jueves-linea');
+  expect(Object.keys(d).sort()).toEqual(['area', 'creado', 'enlace', 'estado', 'madre', 'novedades', 'rama', 'sesion', 'texto', 'tipo', 'titulo', 'tocado']);
+  expect(d).toMatchObject({ tipo: 'mejora', area: 'vecinos', estado: 'ideas', novedades: [{ q: 'Dani' }] });
+  await page.reload();
+  await expect(tar(page, 'bingo-de-los-jueves-linea')).toBeAttached();
+
+  // Otra con el mismo título no pisa a la primera, y se puede deshacer.
+  await page.getByRole('button', { name: /Nueva/ }).click();
+  await page.getByLabel('Título').fill('Bingo de los jueves: ¿línea?');
+  await page.getByRole('button', { name: 'Crear tarjeta' }).click();
+  await expect(tar(page, 'bingo-de-los-jueves-linea-2')).toBeAttached();
+  await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Deshacer' }).click();
+  await expect(tar(page, 'bingo-de-los-jueves-linea-2')).toHaveCount(0);
+  await expect(tar(page, 'bingo-de-los-jueves-linea')).toBeAttached();
+});
+
+test('arrastrar a otra columna y deshacer', async ({ page }) => {
+  await abrir(page);
+  await arrastrar(page, 'voces', 'curso');
+  await expect(col(page, 'curso').locator('[data-tarjeta=voces]')).toBeAttached();
+  await expect.poll(async () => (await leer(page, 'tarjetas/voces')).estado).toBe('curso');
+  expect((await leer(page, 'tarjetas/voces')).novedades.at(-1)).toMatchObject({ q: 'Dani', t: 'Pasa de Ideas a En curso.' });
+  await expect(tar(page, 'voces')).not.toContainText('sin novedades');
+  await page.locator('header').getByRole('button', { name: 'Deshacer' }).click();
+  await expect(col(page, 'ideas').locator('[data-tarjeta=voces]')).toBeAttached();
+  expect((await leer(page, 'tarjetas/voces')).novedades).toHaveLength(1);
+});
+
+test('editar, apuntar una novedad y no pisar a otra sesión', async ({ page }) => {
+  await abrir(page);
+  await tar(page, 'gestos').click();
+  await expect(page.getByRole('dialog')).toContainText('Lleva 5 días en curso sin novedades');
+  await expect(page.getByRole('link')).toHaveAttribute('href', 'https://claude.ai/code/x');
+  await page.getByLabel('Apuntar una novedad').fill('Ya mueven las cejas.');
+  await page.getByRole('button', { name: 'Apuntar' }).click();
+  await expect(page.getByRole('dialog').locator('li').first()).toContainText('Ya mueven las cejas.');
+  await expect(page.getByRole('dialog')).not.toContainText('sin novedades');
+  await foto(page, 'ficha');
+
+  await page.getByRole('button', { name: 'Editar' }).click();
+  await page.getByLabel('Título').fill('Gestos y cejas');
+  // Mientras tanto, otra sesión cambia otro dato: se conservan los dos.
+  await otra(page, 'tarjetas/gestos', { rama: 'claude/otra' });
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Gestos y cejas');
+  expect(await leer(page, 'tarjetas/gestos')).toMatchObject({ titulo: 'Gestos y cejas', rama: 'claude/otra' });
+
+  // Si cambia el mismo dato, avisa antes de pisarlo y no pierde lo escrito.
+  await page.getByRole('button', { name: 'Editar' }).click();
+  await page.getByLabel('Título').fill('El mío');
+  await otra(page, 'tarjetas/gestos', { titulo: 'El de otra' });
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Otra sesión ha cambiado esto' })).toBeVisible();
+  await expect(page.getByLabel('Título')).toHaveValue('El mío');
+  expect((await leer(page, 'tarjetas/gestos')).titulo).toBe('El de otra');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect.poll(async () => (await leer(page, 'tarjetas/gestos')).titulo).toBe('El mío');
+
+  // Deshacer tampoco pisa lo que otra sesión haya cambiado después.
+  await otra(page, 'tarjetas/gestos', { titulo: 'Cambiado después' });
+  await page.keyboard.press('Escape');
+  await page.locator('header').getByRole('button', { name: 'Deshacer' }).click();
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'No se deshace' })).toBeVisible();
+  expect((await leer(page, 'tarjetas/gestos')).titulo).toBe('Cambiado después');
+});
+
+test('borrar y recuperar tal como estaba', async ({ page }) => {
+  await abrir(page);
+  await expect(tar(page, 'gestos')).toBeAttached();
+  const antes = await leer(page, 'tarjetas/gestos');
+  await tar(page, 'gestos').click();
+  await page.getByRole('button', { name: 'Borrar' }).click();
+  await expect(tar(page, 'gestos')).toHaveCount(0);
+  expect(await leer(page, 'tarjetas/gestos')).toBeNull();
+  await expect(tar(page, 'parpadeo')).toContainText('gestos (borrada)');
+  await foto(page, 'borrada');
+  if (test.info().project.name === 'ordenador') await page.keyboard.press('Control+z');
+  else await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Deshacer' }).click();
+  await expect(tar(page, 'gestos')).toBeAttached();
+  expect(await leer(page, 'tarjetas/gestos')).toEqual(antes);
+});
+
+test('sacar una tarjeta de otra', async ({ page }) => {
+  await abrir(page);
+  await tar(page, 'mapa').click();
+  await page.getByRole('button', { name: 'Sacar otra de aquí' }).click();
+  await page.getByLabel('Título').fill('Plano de varias plantas');
+  await page.getByRole('button', { name: 'Crear tarjeta' }).click();
+  await expect(tar(page, 'plano-de-varias-plantas')).toContainText('Sale de «El plano corta la racha»');
+  expect((await leer(page, 'tarjetas/plano-de-varias-plantas')).madre).toBe('mapa');
+});
+
+test('buscar y filtrar', async ({ page }) => {
+  await abrir(page);
+  const todas = page.locator('[data-tarjeta]');
+  await expect(todas).toHaveCount(5);
+  await page.getByLabel('Buscar tarjetas').fill('SILABAS');
+  await expect(todas).toHaveCount(1);
+  await page.getByLabel('Buscar tarjetas').fill('localizado');
+  await expect(tar(page, 'mapa')).toBeAttached();
+  await expect(todas).toHaveCount(1);
+  await page.getByLabel('Buscar tarjetas').fill('');
+  await page.getByLabel('Filtrar por área').click();
+  await page.getByRole('option', { name: 'Vecinos' }).click();
+  await expect(todas).toHaveCount(2);
+  await page.getByLabel('Filtrar por tipo').click();
+  await page.getByRole('option', { name: 'Bug' }).click();
+  await expect(todas).toHaveCount(0);
+  await foto(page, 'filtros');
+  await page.getByRole('button', { name: /Quitar filtros/ }).click();
+  await expect(todas).toHaveCount(5);
+});
+
+test('vista del proyecto', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('tab', { name: 'El proyecto' }).click();
+  await expect(page.locator('[data-area=sonido]')).toContainText('Pasos de goma');
+  await expect(page.locator('[data-area=sonido]')).toContainText('Voces');
+  await expect(page.getByText('Entró el plano')).toBeVisible();
+  await foto(page, 'proyecto');
+  await page.locator('[data-area=vecinos]').getByRole('button').click();
+  await expect(page.locator('[data-tarjeta]')).toHaveCount(2);
+});
+
+test('sin base de datos y con fallos al guardar, lo dice', async ({ page }) => {
+  await abrir(page, 'sin-base');
+  await expect(page.locator('p[role=status]')).toContainText('no se puede llegar a los datos');
+  const p2 = await page.context().newPage();
+  await abrir(p2, 'falla', '#t-voces');
+  await p2.getByLabel('Apuntar una novedad').fill('algo');
+  await p2.getByRole('button', { name: 'Apuntar' }).click();
+  await expect(p2.locator('[data-sonner-toast]').filter({ hasText: 'No se ha guardado' })).toBeVisible();
+  await expect(p2.getByLabel('Apuntar una novedad')).toHaveValue('algo');
+});
+
+test('tema oscuro', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await abrir(page);
+  await expect(tar(page, 'voces')).toBeAttached();
+  await foto(page, 'oscuro');
+});
