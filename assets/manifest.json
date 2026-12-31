@@ -303,5 +303,40 @@
     "date": "2026-12-31T15:37:42.031Z",
     "requestId": "01a2ccbf-55e2-71a1-9618-bf3a7f071f61",
     "url": "https://v3b.fal.media/files/b/0ab8a579/n_gGkERRrnPB7zuJDsWo3_rigged_character.glb"
+  },
+  {
+    "id": "remedios-3d",
+    "file": "assets/source/remedios.glb",
+    "model": "fal-ai/meshy/v7.1/image-to-3d",
+    "references": [
+      "assets/style/remedios-modelo.png"
+    ],
+    "options": {
+      "model_type": "standard",
+      "topology": "triangle",
+      "target_polycount": 15000,
+      "should_remesh": true,
+      "should_texture": true,
+      "pose_mode": "a-pose"
+    },
+    "date": "2026-12-31T15:40:49.947Z",
+    "requestId": "01a2ccbf-f6a5-7082-bf5b-8d0b9e23a689",
+    "url": "https://v3b.fal.media/files/b/0ab8a584/SJpB-GHSWBOSVWEW2UJuz_model.glb"
+  },
+  {
+    "id": "remedios-esqueleto-3d",
+    "file": "assets/source/remedios-esqueleto.glb",
+    "model": "fal-ai/meshy/rigging",
+    "references": [
+      "assets/source/remedios.glb"
+    ],
+    "options": {
+      "height_meters": 1.6,
+      "include_fingers": true,
+      "skeleton_template": "mixamo"
+    },
+    "date": "2026-12-31T15:42:36.766Z",
+    "requestId": "01a2ccc2-d4bd-7cb0-9164-418862d58aca",
+    "url": "https://v3b.fal.media/files/b/0ab8a596/6ctAhSVm-kBWVz8MAjKIP_rigged_character.glb"
   }
 ]
