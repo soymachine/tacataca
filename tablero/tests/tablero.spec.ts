@@ -240,6 +240,13 @@ test('tema oscuro', async ({ page }) => {
 });
 
 const llamadas = (page: Page) => page.evaluate(() => (window as unknown as { __llamadas: unknown[] }).__llamadas);
+const RAMA = 'claude/voces';
+/** Una tarjeta que un agente acaba de dejar para revisar. */
+const lista = { estado: 'revisar', rama: RAMA, resumen: 'Hecho.', encargada: new Date().toISOString() };
+const fusionar = async (page: Page): Promise<void> => {
+  await page.getByRole('button', { name: 'Dar por buena y fusionar' }).click();
+  await page.getByRole('button', { name: 'Sí, fusionar' }).click();
+};
 const encargar = async (page: Page): Promise<void> => {
   await page.getByRole('button', { name: 'Encargar a un agente' }).click();
   await page.getByRole('button', { name: 'Sí, encargar' }).click();
@@ -321,7 +328,7 @@ test('encargar: arranca pero no se puede apuntar, o no hay conectores', async ({
   await expect(page.getByRole('button', { name: 'Encargar a un agente' })).toHaveCount(0);
   const p2 = await page.context().newPage();
   await abrir(p2, 'bien', '#t-voces', 'sin-conectores');
-  await expect(p2.getByRole('dialog')).toContainText('Aquí no se puede encargar');
+  await expect(p2.getByRole('dialog')).toContainText('Aquí no se puede. Abre el tablero en claude.ai.');
   await expect(p2.getByRole('button', { name: 'Encargar a un agente' })).toBeDisabled();
 });
 
@@ -363,4 +370,60 @@ test('resumen y adjuntos: imagen que se amplía, vídeo y archivo', async ({ pag
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect.poll(async () => (await leer(page, 'tarjetas/voces')).titulo).toBe('Voces');
   expect((await leer(page, 'tarjetas/voces')).adjuntos).toHaveLength(5);
+});
+
+test('fusionar: confirma, llama a su tarea, lo apunta y va de una en una', async ({ page }) => {
+  await abrir(page);
+  await expect(tar(page, 'voces')).toBeAttached();
+  await otra(page, 'tarjetas/voces', lista);
+  await otra(page, 'tarjetas/parpadeo', { ...lista, rama: 'claude/parpadeo' });
+  await otra(page, 'tarjetas/mapa', { estado: 'revisar', rama: 'main' });
+  await tar(page, 'voces').click();
+  await page.getByRole('button', { name: 'Dar por buena y fusionar' }).click();
+  await expect(page.getByRole('group', { name: 'Confirmar la fusión' })).toContainText(RAMA);
+  await expect(page.getByRole('dialog')).toContainText('el juego se publica');
+  await foto(page, 'fusionar-pregunta');
+  expect(await llamadas(page)).toHaveLength(0);
+  await page.getByRole('button', { name: 'Sí, fusionar' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Fusión en marcha');
+  expect(await llamadas(page)).toEqual([
+    ['Claude Code Remote', 'fire_trigger', { trigger_id: 'trig_01WzrreixGvr9TZq2cHNjEsZ', text: 'Fusionar: tarjetas/voces' }, { cache: false }],
+  ]);
+  const d = await leer(page, 'tarjetas/voces');
+  expect(d).toMatchObject({ estado: 'revisar', rama: RAMA, enlace: '', enlaceFusion: 'https://claude.ai/code/session_01Prueba' });
+  expect(d.fusion).toBeTruthy();
+  expect(d.novedades.at(-1)).toMatchObject({ q: 'Dani', t: 'Dada por buena. Pedida la fusión.' });
+  await expect(page.getByRole('button', { name: /Dar por buena|Encargar a un agente/ })).toHaveCount(0);
+  await foto(page, 'fusion-en-marcha');
+  // Mientras dura, no se puede pedir otra.
+  await page.goto('./#t-parpadeo');
+  await expect(page.getByRole('button', { name: 'Dar por buena y fusionar' })).toBeDisabled();
+  await expect(page.getByRole('dialog')).toContainText('se está fusionando «Voces con sílabas»');
+  // Lo que ya está en la principal no se fusiona.
+  await page.goto('./#t-mapa');
+  await expect(page.getByRole('dialog', { name: 'El plano corta la racha' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dar por buena y fusionar' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(tar(page, 'voces')).toContainText('Fusión en marcha');
+  // Si el agente no puede, vacía el permiso y el botón vuelve a salir.
+  await otra(page, 'tarjetas/voces', { fusion: '', enlaceFusion: '' });
+  await tar(page, 'voces').click();
+  await expect(page.getByRole('button', { name: 'Dar por buena y fusionar' })).toBeEnabled();
+});
+
+test('fusionar: los fallos no apuntan nada y otra rama no se cuela', async ({ page }) => {
+  await abrir(page, 'bien', '', { code: 'server_unavailable', message: 'x' });
+  await expect(tar(page, 'voces')).toBeAttached();
+  await otra(page, 'tarjetas/voces', lista);
+  const antes = await leer(page, 'tarjetas/voces');
+  await tar(page, 'voces').click();
+  await fusionar(page);
+  await expect(page.getByRole('alert')).toContainText('No se sabe si el agente ha arrancado');
+  await expect(page.getByRole('link', { name: 'Abrir la tarea' })).toHaveAttribute('href', /trig_01WzrreixGvr9TZq2cHNjEsZ/);
+  expect(await llamadas(page)).toHaveLength(1);
+  expect(await leer(page, 'tarjetas/voces')).toEqual(antes);
+  const p2 = await page.context().newPage();
+  await abrir(p2, 'bien', '#t-voces', 'no-apunta');
+  await fusionar(p2);
+  await expect(p2.getByRole('alert')).toContainText('no fusionará');
 });

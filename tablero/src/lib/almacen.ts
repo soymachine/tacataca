@@ -2,16 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   type Area, type Campos, type Estado, type Novedad, type Principal, type Tarjeta,
-  encargadaHasta, leerArea, leerPrincipal, leerTarjeta, nombreCorto, nombreEstado, seEncarga,
+  encargadaHasta, fusionHasta, leerArea, leerPrincipal, leerTarjeta, nombreCorto, nombreEstado, seEncarga, seFusiona,
 } from './datos';
-import { disparar } from './encargo';
+import { type Orden, disparar } from './encargo';
 
 const DUENO = 'Dani';
 type Paso = { texto: string; deshacer: () => Promise<void> };
 export type Conexion = 'abriendo' | 'lista' | 'tarda' | 'sin-base' | 'cortada';
 
-/** Cómo va el encargo de una tarjeta en esta pantalla. Con «sin-apuntar» el agente ha arrancado, pero no se pudo guardar. */
-export type Encargo = { fase: 'llamando' | 'fallo' | 'duda' | 'sin-apuntar'; texto: string; enlace?: string };
+/** Cómo va lo que se ha pedido a un agente en esta pantalla. Con «sin-apuntar» el agente ha arrancado, pero no se pudo guardar. */
+export type Pedido = { fase: 'llamando' | 'fallo' | 'duda' | 'sin-apuntar'; texto: string; enlace?: string };
 
 /** Aviso que se enseña tal cual. */
 class Aviso extends Error {}
@@ -45,7 +45,7 @@ export function useAlmacen() {
   const cola = useRef<Promise<unknown>>(Promise.resolve());
   // undefined: aún no se sabe; null: esta vista no puede usar conectores.
   const [mcp, setMcp] = useState<Conectores | null | undefined>(undefined);
-  const [encargos, setEncargos] = useState<Record<string, Encargo>>({});
+  const [pedidos, setPedidos] = useState<Record<string, Pedido>>({});
   const llamando = useRef(new Set<string>());
   const [ahora, setAhora] = useState(Date.now);
 
@@ -185,41 +185,57 @@ export function useAlmacen() {
         setMoviendo(({ [t.id]: _, ...resto }) => resto);
       },
       /** Llama a la tarea una sola vez y, solo si arranca, lo apunta en la tarjeta. */
-      encargar: async (t: Tarjeta): Promise<void> => {
-        if (!mcp || llamando.current.has(t.id)) return;
-        llamando.current.add(t.id);
-        const pon = (e: Encargo | null): void =>
-          setEncargos(({ [t.id]: _, ...resto }) => (e ? { ...resto, [t.id]: e } : resto));
-        pon({ fase: 'llamando', texto: 'Encargando…' });
+      pedir: async (t: Tarjeta, orden: Orden): Promise<void> => {
+        const clave = `${orden}:${t.id}`;
+        const no = orden === 'encargar' ? 'No se ha encargado' : 'No se ha pedido la fusión';
+        if (!mcp || llamando.current.has(clave)) return;
+        llamando.current.add(clave);
+        const pon = (e: Pedido | null): void => setPedidos(({ [clave]: _, ...resto }) => (e ? { ...resto, [clave]: e } : resto));
+        pon({ fase: 'llamando', texto: '' });
         try {
           // Primero acaba lo que se esté guardando; luego se mira la tarjeta tal como está ahora.
           const hoy = (await enCola(() => leer(t.id)))?.tarjeta;
-          if (!hoy) throw new Aviso('No se ha encargado: la tarjeta ya no existe.');
-          if (!seEncarga(hoy.estado)) throw new Aviso(`No se ha encargado: la tarjeta está en «${nombreEstado(hoy.estado)}».`);
-          if (encargadaHasta(hoy, Date.now())) throw new Aviso('No se ha encargado: ya se encargó hace menos de media hora.');
-          const r = await disparar(mcp, t.id);
+          if (!hoy) throw new Aviso(`${no}: la tarjeta ya no existe.`);
+          if (fusionHasta(hoy, Date.now())) throw new Aviso(`${no}: su fusión ya está en marcha.`);
+          if (orden === 'encargar') {
+            if (!seEncarga(hoy.estado)) throw new Aviso(`${no}: la tarjeta está en «${nombreEstado(hoy.estado)}».`);
+            if (encargadaHasta(hoy, Date.now())) throw new Aviso(`${no}: ya se encargó hace menos de media hora.`);
+          } else {
+            if (!seFusiona(hoy, principal)) throw new Aviso(`${no}: la tarjeta ya no está para revisar o no tiene una rama propia.`);
+            // Se da por bueno lo que se estaba viendo, no lo que haya llegado después.
+            if (hoy.rama !== t.rama) throw new Aviso(`${no}: la tarjeta ha cambiado de rama. Revísala otra vez.`);
+          }
+          const r = await disparar(mcp, orden, t.id);
           if (r.fase !== 'arranca') return pon(r);
           const f = new Date().toISOString();
           try {
             await enCola(async () => {
               const antes = await leer(t.id);
               if (!antes) throw new Aviso('La tarjeta ya no existe.');
+              const nota = orden === 'encargar' ? 'Encargada a un agente.' : 'Dada por buena. Pedida la fusión.';
               await ref(t.id).update({
-                // Si el agente ha sido más rápido y ya la tiene en curso, se queda ahí.
-                ...(antes.tarjeta.estado === 'curso' ? {} : { estado: 'hacer' }),
-                encargada: f, enlace: r.sesion, tocado: f,
-                novedades: [...antes.tarjeta.novedades, { f, q: quien, t: 'Encargada a un agente.' }],
+                ...(orden === 'fusionar'
+                  ? { fusion: f, enlaceFusion: r.sesion }
+                  // Si el agente ha sido más rápido y ya la tiene en curso, se queda ahí.
+                  : { ...(antes.tarjeta.estado === 'curso' ? {} : { estado: 'hacer' }), encargada: f, enlace: r.sesion }),
+                tocado: f,
+                novedades: [...antes.tarjeta.novedades, { f, q: quien, t: nota }],
               });
             });
             pon(null);
-            toast(`Encargada «${hoy.titulo}»`);
+            toast(orden === 'encargar' ? `Encargada «${hoy.titulo}»` : `Fusión pedida: «${hoy.titulo}»`);
           } catch {
-            pon({ fase: 'sin-apuntar', texto: 'El agente ha arrancado, pero no se ha podido apuntar en la tarjeta. No la encargues otra vez.', enlace: r.sesion });
+            pon({
+              fase: 'sin-apuntar', enlace: r.sesion,
+              texto: orden === 'encargar'
+                ? 'El agente ha arrancado, pero no se ha podido apuntar en la tarjeta. No la encargues otra vez.'
+                : 'El agente ha arrancado, pero no se ha podido apuntar tu permiso en la tarjeta, así que no fusionará. Vuelve a abrir el tablero y repítelo.',
+            });
           }
         } catch (e) {
-          pon({ fase: 'fallo', texto: e instanceof Aviso ? e.message : 'No se ha encargado: no se ha podido leer la tarjeta.' });
+          pon({ fase: 'fallo', texto: e instanceof Aviso ? e.message : `${no}: no se ha podido leer la tarjeta.` });
         } finally {
-          llamando.current.delete(t.id);
+          llamando.current.delete(clave);
         }
       },
       anotar: (t: Tarjeta, nota: string) => cambiar(t.id, {}, 'Novedad apuntada', nota),
@@ -235,7 +251,7 @@ export function useAlmacen() {
           return true;
         }),
     };
-  }, [db, mcp, quien, enCola, deshacer]);
+  }, [db, mcp, principal, quien, enCola, deshacer]);
 
   const vistas = useMemo(
     () =>
@@ -244,6 +260,8 @@ export function useAlmacen() {
         .sort((a, b) => b.tocado.localeCompare(a.tocado)),
     [tarjetas, moviendo],
   );
-  return { conexion, ahora, mcp, encargos, tarjetas: vistas, areas, principal, acciones, deshacer, ultimo: pila.at(-1)?.texto ?? null };
+  // Se fusiona de una en una: dos a la vez se pisarían en la rama principal.
+  const fusionando = tarjetas.find((t) => fusionHasta(t, ahora) !== null || pedidos[`fusionar:${t.id}`]?.fase === 'llamando') ?? null;
+  return { conexion, ahora, mcp, pedidos, fusionando, tarjetas: vistas, areas, principal, acciones, deshacer, ultimo: pila.at(-1)?.texto ?? null };
 }
 export type Almacen = ReturnType<typeof useAlmacen>;

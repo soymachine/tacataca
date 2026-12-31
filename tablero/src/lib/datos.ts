@@ -38,6 +38,9 @@ export type Tarjeta = Campos & {
   adjuntos: Adjunto[];
   /** Cuándo se pulsó «Encargar a un agente» por última vez. */
   encargada: string;
+  /** Cuándo se pulsó «Dar por buena y fusionar», y la sesión que lo hace. El agente los vacía si no puede fusionar. */
+  fusion: string;
+  enlaceFusion: string;
 };
 export type Area = { id: string; nombre: string; hay: string[]; falta: string[]; orden: number };
 export type Principal = { rama: string; entradas: { f: string; t: string }[] };
@@ -71,6 +74,8 @@ export function leerTarjeta(id: string, d: Crudo): Tarjeta {
       .map((a) => ({ id: texto(a.id), tipo: TIPOS_ADJUNTO.find((t) => t === a.tipo) ?? 'archivo', nombre: texto(a.nombre) }))
       .filter((a) => /^[\w-]+$/.test(a.id)),
     encargada: texto(d.encargada),
+    fusion: texto(d.fusion),
+    enlaceFusion: texto(d.enlaceFusion),
   };
 }
 export const leerArea = (id: string, d: Crudo): Area => ({
@@ -111,12 +116,18 @@ export const rutaAdjunto = (a: Adjunto): string => `/_blob/${a.id}`;
 
 /** Media hora de margen para que el agente arranque y ponga la tarjeta en curso. */
 const MARGEN = 30 * 60_000;
-/** Hasta cuándo no se puede volver a encargar, o null si ya se puede. */
-export function encargadaHasta(t: Tarjeta, ahora: number): number | null {
-  const fin = momento(t.encargada) + MARGEN;
+function margen(f: string, ahora: number): number | null {
+  const fin = momento(f) + MARGEN;
   // Una fecha muy adelantada es un error, no un encargo.
   return fin > ahora && fin - ahora < 2 * MARGEN ? fin : null;
 }
+/** Hasta cuándo no se puede volver a encargar, o null si ya se puede. */
+export const encargadaHasta = (t: Tarjeta, ahora: number): number | null => margen(t.encargada, ahora);
+/** Hasta cuándo se da por hecho que su fusión sigue en marcha, o null. */
+export const fusionHasta = (t: Tarjeta, ahora: number): number | null => (t.estado === 'revisar' ? margen(t.fusion, ahora) : null);
+/** Solo lo que espera revisión y está en una rama que no es la principal. */
+export const seFusiona = (t: Tarjeta, p: Principal | null): boolean =>
+  t.estado === 'revisar' && Boolean(p?.rama && t.rama) && t.rama !== p?.rama;
 const reloj = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' });
 export const hora = (m: number): string => reloj.format(m);
 export const seEncarga = (e: Estado): boolean => e === 'ideas' || e === 'hacer' || e === 'revisar';

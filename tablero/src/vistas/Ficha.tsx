@@ -8,7 +8,7 @@ import type { Almacen } from '@/lib/almacen';
 import { ESTADOS, type Estado, type Tarjeta, fecha, momento, parada } from '@/lib/datos';
 import { Adjuntos } from './Adjuntos';
 import { Elegir } from './Elegir';
-import { Encargar } from './Encargar';
+import { Pedir } from './Pedir';
 import { Tipo } from './Tablero';
 
 export function Ficha({ tarjeta: t, almacen, cerrar, abrir, editar, derivar }: {
@@ -58,7 +58,9 @@ export function Ficha({ tarjeta: t, almacen, cerrar, abrir, editar, derivar }: {
           <Button variant="outline" className="h-11" onClick={derivar}><GitFork /> Sacar otra de aquí</Button>
           <Button variant="ghost" className="h-11 text-aviso hover:text-aviso" onClick={() => { cerrar(); void acciones.borrar(t); }}><Trash2 /> Borrar</Button>
         </div>
-        <Encargar key={t.id} tarjeta={t} almacen={almacen} aMedias={Boolean(nota.trim())} />
+        {(['fusionar', 'encargar'] as const).map((o) => (
+          <Pedir key={`${o}:${t.id}`} orden={o} tarjeta={t} almacen={almacen} aMedias={Boolean(nota.trim())} />
+        ))}
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1.5">
           {datos.filter(([, v]) => v).map(([k, v]) => (
             <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="break-words">{v}</dd></div>

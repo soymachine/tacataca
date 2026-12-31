@@ -2,12 +2,12 @@ import { useMemo, useRef, useState } from 'react';
 import {
   DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core';
-import { AlarmClock, Bot, CornerDownRight, GitBranch, GitFork, Paperclip, Search, UserRound, X } from 'lucide-react';
+import { AlarmClock, Bot, CornerDownRight, GitBranch, GitFork, GitMerge, Paperclip, Search, UserRound, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Almacen } from '@/lib/almacen';
-import { ESTADOS, type Estado, TIPOS, type Tarjeta, coincide, encargadaHasta, nombreEstado, parada, rutaAdjunto } from '@/lib/datos';
+import { ESTADOS, type Estado, TIPOS, type Tarjeta, coincide, encargadaHasta, fusionHasta, nombreEstado, parada, rutaAdjunto } from '@/lib/datos';
 import { cn } from 'cn';
 import { Elegir } from './Elegir';
 
@@ -27,9 +27,9 @@ const ANUNCIOS = {
   onDragCancel: () => 'Movimiento cancelado.',
 };
 
-type Datos = { tarjeta: Tarjeta; area: string; madre: string; hijas: number; dias: number | null; encargada: boolean };
+type Datos = { tarjeta: Tarjeta; area: string; madre: string; hijas: number; dias: number | null; encargada: boolean; fusion: boolean };
 
-function Cuerpo({ tarjeta: t, area, madre, hijas, dias, encargada }: Datos) {
+function Cuerpo({ tarjeta: t, area, madre, hijas, dias, encargada, fusion }: Datos) {
   const imagen = t.adjuntos.find((a) => a.tipo === 'imagen');
   const linea = 'flex items-start gap-1.5 [&_svg]:mt-0.5 [&_svg]:size-3.5 [&_svg]:shrink-0';
   return (
@@ -44,7 +44,12 @@ function Cuerpo({ tarjeta: t, area, madre, hijas, dias, encargada }: Datos) {
           <AlarmClock className="size-4 shrink-0" /> {dias} días sin novedades
         </p>
       )}
-      {encargada && (
+      {fusion && (
+        <p className="mt-1.5 flex items-center gap-1.5 text-sm font-extrabold">
+          <GitMerge className="size-4 shrink-0" /> Fusión en marcha
+        </p>
+      )}
+      {encargada && !fusion && (
         <p className="mt-1.5 flex items-center gap-1.5 text-sm font-extrabold">
           <Bot className="size-4 shrink-0" /> Encargada a un agente
         </p>
@@ -129,7 +134,9 @@ export function Tablero({ almacen, filtros, setFiltros, abrir }: {
       madre: t.madre && (porId.get(t.madre)?.titulo ?? `${t.madre} (borrada)`),
       hijas: hijas.get(t.id) ?? 0,
       dias: parada(t, ahora),
-      encargada: encargadaHasta(t, ahora) !== null,
+      // Cuando ya ha vuelto para revisar, el aviso sobra.
+      encargada: t.estado !== 'revisar' && t.estado !== 'hecho' && encargadaHasta(t, ahora) !== null,
+      fusion: fusionHasta(t, ahora) !== null,
     }));
   }, [tarjetas, areas, ahora]);
   const { busca, area, tipo } = filtros;

@@ -1,12 +1,16 @@
-/** El botón «Encargar a un agente»: dispara una tarea programada de la cuenta de Dani, que abre una sesión nueva. */
-export const TAREA = 'trig_01U6TE46pHbEQ3fBg8XKywYV';
-export const ENLACE_TAREA = `https://claude.ai/code/routines/${TAREA}`;
+/** Los botones que llaman a un agente: cada uno dispara una tarea programada de la cuenta de Dani, que abre una sesión nueva. */
+const TAREAS = {
+  encargar: { id: 'trig_01U6TE46pHbEQ3fBg8XKywYV', mensaje: 'Tarjeta' },
+  fusionar: { id: 'trig_01WzrreixGvr9TZq2cHNjEsZ', mensaje: 'Fusionar' },
+} as const;
+export type Orden = keyof typeof TAREAS;
+export const enlaceTarea = (o: Orden): string => `https://claude.ai/code/routines/${TAREAS[o].id}`;
 export const CONECTOR = 'Claude Code Remote';
 
 /** Lo que se sabe al volver de la llamada. «duda» no es «fallo»: el agente puede haber arrancado. */
 export type Resultado = { fase: 'arranca'; sesion: string } | { fase: 'fallo' | 'duda'; texto: string };
 
-const DUDA = 'No se sabe si el agente ha arrancado. Míralo en la tarea antes de volver a encargarla.';
+const DUDA = 'No se sabe si el agente ha arrancado. Míralo en la tarea antes de repetirlo.';
 /** Con estos códigos la llamada no llegó a la tarea: seguro que no hay sesión nueva. */
 const NO_LLEGO: Partial<Record<string, string>> = {
   needs_reauth: `Hay que volver a conectar «${CONECTOR}» en los ajustes de conectores de claude.ai.`,
@@ -46,10 +50,10 @@ function buscarSesion(v: unknown, hondo = 0): string | null {
 }
 
 /** Una sola llamada. Nunca se reintenta: repetirla abriría otra sesión. */
-export async function disparar(mcp: Conectores, id: string): Promise<Resultado> {
+export async function disparar(mcp: Conectores, orden: Orden, id: string): Promise<Resultado> {
   if (!/^[\p{L}\p{N}_.-]+$/u.test(id)) return { fase: 'fallo', texto: 'El nombre corto de la tarjeta tiene caracteres raros.' };
   try {
-    const r = await mcp.callTool(CONECTOR, 'fire_trigger', { trigger_id: TAREA, text: `Tarjeta: tarjetas/${id}` }, { cache: false });
+    const r = await mcp.callTool(CONECTOR, 'fire_trigger', { trigger_id: TAREAS[orden].id, text: `${TAREAS[orden].mensaje}: tarjetas/${id}` }, { cache: false });
     const sesion = buscarSesion(r);
     return sesion ? { fase: 'arranca', sesion: `https://claude.ai/code/${sesion}` } : { fase: 'duda', texto: DUDA };
   } catch (e) {
