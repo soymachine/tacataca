@@ -18,5 +18,5 @@ export default defineConfig({
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
     },
   },
-  webServer: { command: 'node node_modules/vite/bin/vite.js preview --port 4173 --strictPort --base /tacataca/', url: 'http://localhost:4173/tacataca/', reuseExistingServer: false },
+  webServer: { command: 'node node_modules/vite/bin/vite.js preview --port 4173 --strictPort --base /tacataca/', url: 'http://localhost:4173/tacataca/', reuseExistingServer: false, gracefulShutdown: { signal: 'SIGTERM', timeout: 2000 } },
 });
