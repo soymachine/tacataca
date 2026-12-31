@@ -1,0 +1,30 @@
+{
+  "name": "tacataca",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit && tsc -p src/core",
+    "test": "vitest run",
+    "test:e2e": "npm run build && playwright test",
+    "assets:sfx": "node scripts/assets/generate-sfx.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource/bowlby-one": "^6.0.0",
+    "@fontsource/nunito": "^6.0.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@fal-ai/client": "^1.11.0",
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

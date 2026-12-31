@@ -1,0 +1,33 @@
+/** Plano del suelo: x avanza por el pasillo, z lo cruza (z positiva = hacia la cámara). */
+export interface Vec2 {
+  x: number;
+  z: number;
+}
+
+export type BoneId = 'hip' | 'knee' | 'wrist' | 'ribs' | 'coccyx';
+export const BONES: readonly BoneId[] = ['hip', 'knee', 'wrist', 'ribs', 'coccyx'];
+
+export type Surface = 'floor' | 'carpet' | 'wet';
+export type Phase = 'playing' | 'won' | 'accident' | 'hospital';
+export type Motion = 'upright' | 'stumble' | 'fallen' | 'gettingUp';
+
+export interface PlayerInput {
+  /** Dirección pedida, longitud máxima 1. */
+  move: Vec2;
+  rush: boolean;
+}
+
+export type GameEvent =
+  | { type: 'step'; foot: 0 | 1 }
+  | { type: 'bump'; strength: number }
+  | { type: 'carpetEdge' }
+  | { type: 'stumble'; dir: Vec2 }
+  | { type: 'recovered' }
+  | { type: 'fall'; bone: BoneId; dir: Vec2 }
+  | { type: 'gettingUp' }
+  | { type: 'beatHit'; streak: number }
+  | { type: 'beatMiss'; lostTurbo: boolean }
+  | { type: 'turbo' }
+  | { type: 'noWalker' }
+  | { type: 'bladderWarning' }
+  | { type: 'end'; phase: Exclude<Phase, 'playing'> };

@@ -1,0 +1,30 @@
+# Tacataca
+
+Comedia de supervivencia en 3D para navegador. Diseño completo: `docs/plan.md`.
+**Estado: fase 1, "Pasillo".** No añadir nada de fases posteriores sin que se pida.
+
+## Comandos
+
+- `npm run dev` · servidor con recarga
+- `npm test` · reglas de `core/` y simulación de partidas (Vitest)
+- `npm run test:e2e` · compila y juega en un navegador (Playwright)
+- `npm run build` · tipos + `dist/` estático
+- `npm run assets:sfx` · muestra lista y coste; solo genera con `-- --yes`
+
+## Arquitectura
+
+- `src/core/` reglas puras. Sin Three.js, DOM ni `Math.random` (lo vigila su `tsconfig.json`). Recibe entrada, suelo y tiempo; devuelve eventos.
+- `src/data/` valores (`tuning.json`), nivel y sonidos. Ningún número de juego en el código.
+- `src/game/` escena, cámara, Eusebio, Rapier y bucle a paso fijo. Rapier mueve y avisa de choques; `core` decide qué significan.
+- `src/audio/` reloj de pulsos, música y efectos.
+- `src/ui/` indicadores, carteles y panel F1 (HTML/CSS). `src/locales/` textos.
+
+## Normas
+
+- El ritmo se mide con el reloj de Web Audio, nunca con fotogramas.
+- Azar de juego solo con `Rng` y semilla. `?seed=7` fija la partida; `?debug` expone `window.__tacataca`.
+- Todo texto visible va en `src/locales/es.json`.
+- `base: './'`: rutas siempre relativas (`import.meta.env.BASE_URL`).
+- fal.ai solo en desarrollo, desde `scripts/assets/`. `FAL_KEY` va en el entorno: nunca en código, commits ni `VITE_*`. Antes de cada tanda: número de recursos, coste y visto bueno. Cada recurso se apunta en `assets/manifest.json`.
+- No generar modelos 3D hasta tener aprobados el prototipo y una imagen de estilo.
+- Tono: nos reímos con los abuelos, no de ellos. La demencia nunca es el chiste. Caídas de dibujos animados, sin sangre. La pastilla es «la Azul».
