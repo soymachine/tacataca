@@ -1,1 +1,72 @@
-[]
+[
+  {
+    "id": "golpe",
+    "file": "public/sfx/golpe.wav",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Single sharp metallic thump of an aluminium walking frame with rubber tips hitting a tiled floor, dry, close, immediate attack, no reverb, cartoon comedy",
+    "seconds": 0.5,
+    "date": "2026-12-31T11:34:32.443Z",
+    "requestId": "01a2cbe1-4fbe-7541-b16c-54a86552d878",
+    "trimmedMs": 0
+  },
+  {
+    "id": "crujido",
+    "file": "public/sfx/crujido.mp3",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Comedic cartoon bone crack, quick dry crunchy snap like breaking celery, exaggerated, no voice, no gore",
+    "seconds": 0.8,
+    "date": "2026-12-31T11:34:35.239Z",
+    "requestId": "01a2cbe1-57df-7db0-9e1a-58c42520bb12",
+    "trimmedMs": 154
+  },
+  {
+    "id": "caida",
+    "file": "public/sfx/caida.mp3",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Cartoon body fall, soft heavy thud on a tiled floor followed by a small metallic clatter, comedic, dry",
+    "seconds": 1.2,
+    "date": "2026-12-31T11:34:38.769Z",
+    "requestId": "01a2cbe1-6201-7f30-987c-42bdef00f594",
+    "trimmedMs": 38
+  },
+  {
+    "id": "cisterna",
+    "file": "public/sfx/cisterna.mp3",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Old toilet cistern flush, triumphant gurgling swirl of water, close and clean, small tiled bathroom",
+    "seconds": 4,
+    "date": "2026-12-31T11:34:40.914Z",
+    "requestId": "01a2cbe1-6fc9-7b20-8cfe-5ce8d5e03edf",
+    "trimmedMs": 295
+  },
+  {
+    "id": "quejido1",
+    "file": "public/sfx/quejido1.mp3",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Short comedic grumpy groan of an elderly man after falling, wordless, 'ooough', cartoon, dry",
+    "seconds": 1,
+    "date": "2026-12-31T11:34:43.086Z",
+    "requestId": "01a2cbe1-7825-72e1-ac3a-690a98171ff5",
+    "trimmedMs": 72
+  },
+  {
+    "id": "quejido2",
+    "file": "public/sfx/quejido2.mp3",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Short startled yelp of an elderly man losing his balance, wordless rising 'uy-uy', cartoon comedy, dry",
+    "seconds": 0.8,
+    "date": "2026-12-31T11:34:45.182Z",
+    "requestId": "01a2cbe1-80a4-7f40-a06a-ad27519f9f35",
+    "trimmedMs": 0
+  },
+  {
+    "id": "quejido3",
+    "file": "public/sfx/quejido3.mp3",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Long resigned sigh and grumble of a stubborn elderly man, wordless, comedic, dry",
+    "seconds": 1.5,
+    "date": "2026-12-31T11:34:47.743Z",
+    "requestId": "01a2cbe1-88d5-7131-9724-8f8fb2a2bc12",
+    "trimmedMs": 201
+  }
+]

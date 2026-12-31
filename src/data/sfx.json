@@ -1,9 +1,30 @@
 {
-  "golpe":    { "file": null, "gain": 0.9 },
-  "crujido":  { "file": null, "gain": 0.9 },
-  "caida":    { "file": null, "gain": 1.0 },
-  "cisterna": { "file": null, "gain": 0.8 },
-  "quejido1": { "file": null, "gain": 0.8 },
-  "quejido2": { "file": null, "gain": 0.8 },
-  "quejido3": { "file": null, "gain": 0.8 }
+  "golpe": {
+    "file": "sfx/golpe.wav",
+    "gain": 0.9
+  },
+  "crujido": {
+    "file": "sfx/crujido.mp3",
+    "gain": 0.9
+  },
+  "caida": {
+    "file": "sfx/caida.mp3",
+    "gain": 1
+  },
+  "cisterna": {
+    "file": "sfx/cisterna.mp3",
+    "gain": 0.8
+  },
+  "quejido1": {
+    "file": "sfx/quejido1.mp3",
+    "gain": 0.8
+  },
+  "quejido2": {
+    "file": "sfx/quejido2.mp3",
+    "gain": 0.8
+  },
+  "quejido3": {
+    "file": "sfx/quejido3.mp3",
+    "gain": 0.8
+  }
 }

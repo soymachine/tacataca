@@ -2,7 +2,9 @@
  * Genera los efectos de sonido con fal.ai. Solo para desarrollo.
  *
  *   npm run assets:sfx            lista y coste, sin gastar nada
- *   npm run assets:sfx -- --yes   genera lo que falte
+ *   npm run assets:sfx -- --yes   genera lo que falte (borra un archivo de public/sfx para repetirlo)
+ *
+ * Tras un proxy HTTP hace falta NODE_USE_ENV_PROXY=1.
  *
  * La clave sale de FAL_KEY. En un entorno cuyo proxy ya autentica fal.ai se
  * puede usar --proxy-auth, que envía una clave de relleno.
