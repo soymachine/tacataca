@@ -241,7 +241,7 @@ export class Eusebio {
   private addMouths(model: THREE.Object3D): void {
     const head = findBone(model, 'Head');
     if (!head) throw new Error('Falta la cabeza');
-    for (const type of ['huge', 'tiny', 'horse', 'none'] as const) {
+    for (const type of ['huge', 'tiny', 'horse', 'gold', 'none'] as const) {
       const mouth = buildMouth(type);
       mouth.group.position.set(0, FACE.mouthY - 0.02, 0.135);
       model.add(mouth.group);

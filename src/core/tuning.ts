@@ -73,6 +73,31 @@ export interface Tuning {
   dignityFall: number;
   dignityScolding: number;
   dignityAccident: number;
+
+  dignityReply: number;
+  dignityInsult: number;
+  duelReach: number;
+  duelSeconds: number;
+  duelReactSeconds: number;
+  duelCalmSeconds: number;
+  duelsPerDay: number;
+  hugeReply: number;
+  horseReply: number;
+  inheritanceStart: number;
+  goldValue: number;
+  borjaArrives: number;
+  borjaReturns: number;
+  borjaSmellsGold: number;
+  borjaSpeed: number;
+  borjaChaseSpeed: number;
+  borjaFleeSpeed: number;
+  borjaSteals: number;
+  borjaPockets: number;
+  borjaCatch: number;
+  borjaGrab: number;
+  borjaScare: number;
+  borjaHeadStart: number;
+  dignityBorja: number;
 }
 
 export function surfaceDrain(surface: Surface, t: Tuning): number {

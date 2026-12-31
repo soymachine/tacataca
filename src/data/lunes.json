@@ -29,8 +29,11 @@
   ],
   "items": [
     {"type": "diaper", "x": 7.2, "z": -7.0},
-    {"type": "cane", "x": 10.4, "z": -1.8}
+    {"type": "cane", "x": 10.4, "z": -1.8},
+    {"type": "denture", "denture": "gold", "x": 13.0, "z": -6.7}
   ],
+  "virtudes": {"x": 19.3, "z": -3.5},
+  "borja": {"door": {"x": 0.5, "z": 0.2}, "drawers": {"x": 5.6, "z": -6.2}},
   "dentureSpots": [
     {"x": 20.9, "z": -6.3},
     {"x": 39.9, "z": -7.2},
@@ -42,7 +45,6 @@
     {"type": "cart", "x": 13.6, "z": 1.8, "rot": 0.1},
     {"type": "plant", "x": 11.4, "z": -1.9, "rot": 0},
     {"type": "boxes", "x": 15.6, "z": 1.7, "rot": 0.3},
-    {"type": "chair", "x": 19.4, "z": -4.2, "rot": 2.6},
     {"type": "chair", "x": 21.6, "z": -4.0, "rot": 2.2},
     {"type": "plant", "x": 22.4, "z": -7.0, "rot": 0},
     {"type": "sign", "x": 24.0, "z": 0.9, "rot": 0.2},

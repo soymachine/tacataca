@@ -3,11 +3,17 @@ import { TASKS, TASKS_NEEDED, tasksDone, type TaskId } from '../core/day';
 import type { BoneId, Denture } from '../core/types';
 import type { Tuning } from '../core/tuning';
 import { el, keycap } from './dom';
-import { t } from './i18n';
+import { euros, lines, t } from './i18n';
 
 export interface ScreenPoint {
   x: number;
   y: number;
+}
+
+export type Speaker = 'nurse' | 'virtudes' | 'borja';
+
+function voice(name: string): { node: HTMLElement; until: number } {
+  return { node: el('div', `speech ${name}`), until: 0 };
 }
 
 /** Dónde está cada recado, ya escrito («→ 12 m»), y en qué zona se está. */
@@ -24,7 +30,8 @@ export class Hud {
   private readonly dignityFill = el('i');
   private readonly dignity = el('div', 'dignity', el('span', 'label', t('dignity')), el('div', 'tube', this.dignityFill));
   private readonly tasks = el('ul', 'tasks');
-  private readonly bladder = el('div', 'bladder', el('span', 'label', t('bladder')), el('div', 'tube', this.bladderFill), this.dignity, this.tasks, this.diaper, this.teeth, this.teethAway);
+  private readonly inheritance = el('div', 'inheritance');
+  private readonly bladder = el('div', 'bladder', el('span', 'label', t('bladder')), el('div', 'tube', this.bladderFill), this.dignity, this.inheritance, this.tasks, this.diaper, this.teeth, this.teethAway);
   private readonly distance = el('div', 'distance');
   private readonly bones = el('ul', 'bones');
   private readonly bubble = el('i', 'bubble');
@@ -37,7 +44,12 @@ export class Hud {
   private readonly muted = el('div', 'muted', t('soundBlocked'));
   private readonly rescue = el('div', 'rescue', this.arrow, el('div', 'rescue-label', this.rescueKeys, el('span', '', t('push'))));
   private readonly speech = el('div', 'speech');
-  private readonly nurseSpeech = el('div', 'speech nurse');
+  /** Bocadillos de los demás, cada uno de su color. */
+  private readonly voices = { nurse: voice('nurse'), virtudes: voice('virtudes'), borja: voice('borja') };
+  private readonly duelTime = el('i');
+  private readonly duelOptions = el('ol');
+  private readonly duel = el('div', 'duel', el('span', 'label', t('duel.time')), this.duelOptions, el('div', 'duel-time', this.duelTime));
+  private readonly alert = el('div', 'alert', t('borja.alert'));
   private readonly offerText = el('span');
   private readonly offer = el('div', 'offer', keycap(t('keyGrab'), t('padGrab')), this.offerText);
   private readonly closeName = el('strong');
@@ -48,11 +60,10 @@ export class Hud {
   private readonly turboBanner = el('div', 'turbo-banner', t('turbo'));
   private readonly root = el(
     'div', 'hud', this.bladder, this.distance, this.bones,
-    el('div', 'dash', this.level, this.rhythm), this.rescue, this.speech, this.nurseSpeech, this.offer, this.closeup, this.turboBanner, this.muted,
-    el('div', 'keys', el('span', 'for-keyboard', t('hintKeys')), el('span', 'for-gamepad', t('hintPad'))),
+    el('div', 'dash', this.level, this.rhythm), this.rescue, this.speech, ...Object.values(this.voices).map((v) => v.node), this.duel, this.alert, this.offer, this.closeup, this.turboBanner, this.muted,
+    el('div', 'keys', el('span', 'for-keyboard', t('hintKeys')), el('span', 'for-gamepad', t('hintPad')), el('span', 'version', t('version', { n: __VERSION__.split(' ')[0] ?? '' }))),
   );
   private speechUntil = 0;
-  private nurseUntil = 0;
   private shownBones = '';
   private shownTasks = '';
 
@@ -92,7 +103,7 @@ export class Hud {
     this.teeth.textContent = t(`denture.${s.denture}`);
     this.teeth.dataset.loose = String(s.dentureLoose > 0.4);
     this.teethAway.textContent = metresToTeeth === null || s.day ? '' : t('denture.away', { n: Math.ceil(metresToTeeth) });
-    if (time > this.nurseUntil) this.nurseSpeech.classList.remove('show');
+    for (const v of Object.values(this.voices)) if (time > v.until) v.node.classList.remove('show');
     if (time > this.speechUntil) this.speech.classList.remove('show');
   }
 
@@ -101,6 +112,10 @@ export class Hud {
     if (!d) return;
     this.distance.textContent = t(`zone.${goals.zone}`);
     this.dignityFill.style.width = `${d.dignity * 100}%`;
+    this.inheritance.textContent = `${t('inheritance')}: ${euros(d.inheritance)}`;
+    const robbing = s.borja?.mode === 'searching';
+    this.inheritance.classList.toggle('robbing', robbing);
+    this.alert.classList.toggle('show', robbing && goals.zone !== 'bedroom');
     this.dignity.classList.toggle('low', d.dignity < 0.3);
     const rows = TASKS.map((id) => {
       const state = d.tasks[id];
@@ -141,15 +156,34 @@ export class Hud {
     this.speechUntil = time + seconds;
   }
 
-  nurseSay(text: string, time: number, seconds: number): void {
-    this.nurseSpeech.textContent = text;
-    this.nurseSpeech.classList.add('show');
-    this.nurseUntil = time + seconds;
+  talk(who: Speaker, text: string, time: number, seconds = 2.4): void {
+    const v = this.voices[who];
+    v.node.textContent = text;
+    v.node.classList.remove('show');
+    void v.node.offsetWidth;
+    v.node.classList.add('show');
+    v.until = time + seconds;
   }
 
-  placeNurseSpeech(at: ScreenPoint): void {
-    this.nurseSpeech.style.left = `${at.x}px`;
-    this.nurseSpeech.style.top = `${at.y}px`;
+  placeVoice(who: Speaker, at: ScreenPoint): void {
+    const { node } = this.voices[who];
+    // Que no se salga por los lados ni por arriba.
+    const half = node.offsetWidth / 2 + 8;
+    node.style.left = `${Math.min(innerWidth - half, Math.max(half, at.x))}px`;
+    node.style.top = `${Math.max(node.offsetHeight + 20, at.y)}px`;
+  }
+
+  /** Las tres réplicas, ya en el orden en que salen; `null` cierra. */
+  showDuel(replies: string[] | null): void {
+    this.root.classList.toggle('duelling', replies !== null);
+    if (!replies) return;
+    const [keys, buttons] = [lines('keyReplies'), lines('padReplies')];
+    this.duelOptions.replaceChildren(...replies.map((text, i) => el('li', '', keycap(keys[i] ?? '', buttons[i] ?? ''), el('span', '', text))));
+  }
+
+  /** Tiempo que queda para contestar, 0-1. */
+  duelLeft(left: number): void {
+    this.duelTime.style.width = `${left * 100}%`;
   }
 
   /** Rótulo del primer plano de la boca; null lo quita. */
@@ -192,7 +226,9 @@ export class Hud {
   }
 
   reset(): void {
-    this.speechUntil = this.nurseUntil = 0;
+    this.speechUntil = 0;
+    for (const v of Object.values(this.voices)) v.until = 0;
+    this.showDuel(null);
     this.hideRescue();
   }
 }

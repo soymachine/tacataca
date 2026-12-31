@@ -1,9 +1,11 @@
 import { Rng } from './rng';
 import { breakStreak, createRhythm, missedBeat, tap, type RhythmState } from './rhythm';
+import { createBorja, type Borja } from './borja';
 import { createDay, type Day } from './day';
 import { dealDenture } from './denture';
 import { surfaceDrain, type Tuning } from './tuning';
 import { BONES, type BoneId, type Denture, type GameEvent, type Motion, type Phase, type PlayerInput, type Support, type Surface, type Vec2 } from './types';
+import { createVirtudes, type Virtudes } from './virtudes';
 import { createNurse, EMPTY_WORLD, holdSeconds, type Item, type Nurse, type WorldPlan } from './world';
 
 export interface GameState {
@@ -38,7 +40,9 @@ export interface GameState {
   nurse: Nurse | null;
   /** Tareas y dignidad; `null` en el pasillo suelto. */
   day: Day | null;
-  stats: { falls: number; saves: number; bestStreak: number; scoldings: number };
+  virtudes: Virtudes | null;
+  borja: Borja | null;
+  stats: { falls: number; saves: number; bestStreak: number; scoldings: number; duels: number; duelsWon: number; borjaCaught: number };
 }
 
 const RESCUE_DOT = 0.5;
@@ -74,7 +78,9 @@ export function createGame(seed: number, t: Tuning, world: WorldPlan = EMPTY_WOR
     items: [...world.items.map((item) => ({ ...item })), ...(own ? [{ type: 'denture' as const, denture: 'own' as const, ...own }] : [])],
     nurse: world.nurse && createNurse(world.nurse),
     day: world.day ? createDay(world.day, t) : null,
-    stats: { falls: 0, saves: 0, bestStreak: 0, scoldings: 0 },
+    virtudes: world.virtudes ? createVirtudes(world.virtudes, seed) : null,
+    borja: world.borja ? createBorja(world.borja, t) : null,
+    stats: { falls: 0, saves: 0, bestStreak: 0, scoldings: 0, duels: 0, duelsWon: 0, borjaCaught: 0 },
   };
 }
 
@@ -130,7 +136,8 @@ export function step(s: GameState, input: PlayerInput, surface: Surface, beatTim
       }
       break;
     case 'busy':
-      // Lo que hace sentado lo lleva `stepDay`.
+    case 'duel':
+      // Lo llevan `stepDay` y `stepVirtudes`.
       s.vel = { x: 0, z: 0 };
       break;
     case 'gettingUp':
@@ -264,7 +271,8 @@ function fall(s: GameState, t: Tuning, events: GameEvent[]): void {
 }
 
 function fillBladder(s: GameState, rushing: boolean, t: Tuning, dt: number, events: GameEvent[]): void {
-  if (s.day?.activity?.id === 'toilet') return;
+  // Ni en el trono ni en plena discusión: leer con prisas no tiene gracia.
+  if (s.day?.activity?.id === 'toilet' || s.motion === 'duel') return;
   const seconds = s.day ? t.dayBladderSeconds : t.bladderSeconds;
   s.bladder = Math.min(1, s.bladder + (dt / seconds) * (rushing ? t.bladderRushFactor : 1));
   if (!s.bladderWarned && s.bladder >= BLADDER_WARNING) {

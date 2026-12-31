@@ -10,6 +10,8 @@ const KEYS: Record<string, 'up' | 'down' | 'left' | 'right' | 'rush'> = {
 export interface Actions {
   tap(performanceTime: number): void;
   grab(): void;
+  /** Réplica elegida, de 0 a 2. */
+  reply(slot: number): void;
   restart(): void;
   togglePanel(): void;
   anyKey(): void;
@@ -34,6 +36,8 @@ export class Input {
       if (e.code in KEYS) this.held.add(e.code);
       if (e.code === 'Space') actions.tap(e.timeStamp);
       if (e.code === 'KeyE') actions.grab();
+      const digit = /^(?:Digit|Numpad)([1-3])$/.exec(e.code)?.[1];
+      if (digit) actions.reply(Number(digit) - 1);
       if (e.code === 'KeyR') actions.restart();
       actions.anyKey();
     });

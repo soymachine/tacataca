@@ -3,12 +3,14 @@ import { GameAudio } from '../audio/audio';
 import { applyCollision, createGame, hasWalker, isRushing, isTurbo, reachBathroom, step, tapWalker, type GameState } from '../core/player';
 import { Rng } from '../core/rng';
 import type { GameEvent, PlayerInput, Vec2 } from '../core/types';
-import { areaAt, hallwayLevel, mondayLevel, surfaceAt, zoneAt, type Level } from '../data/level';
+import { areaAt, hallwayLevel, mondayLevel, surfaceAt, wayThrough, zoneAt, type Level } from '../data/level';
 import { Hud, type Goals, type ScreenPoint } from '../ui/hud';
 import { lines, pronounce, t } from '../ui/i18n';
 import { loadTuning, TuningPanel } from '../ui/panel';
 import type { Screens } from '../ui/screens';
 import { activitySeconds, nearestStation, stepDay, TASKS_NEEDED, tasksDone, useStation, type Station } from '../core/day';
+import { stepBorja } from '../core/borja';
+import { reply, REPLIES, stepVirtudes } from '../core/virtudes';
 import { stepDenture } from '../core/denture';
 import { grab, holdSeconds, nearestItem, stepNurse } from '../core/world';
 import { Effects } from './effects';
@@ -39,6 +41,11 @@ const CLOSEUP = { wake: 4, swap: 1.5 };
 const CLOSEUP_DISTANCE = 2.1;
 const CLOSEUP_DIR = new THREE.Vector3(0.45, 0.04, 0.9).normalize();
 
+const DUEL_DISTANCE = 7.6;
+/** Cuánto baja el punto de mira para que las réplicas no los tapen. */
+const DUEL_LOOK_Y = -0.1;
+const DUEL_DIR = new THREE.Vector3(0.5, 0.55, 0.95).normalize();
+
 interface Transform {
   p: THREE.Vector3;
   q: THREE.Quaternion;
@@ -59,6 +66,7 @@ export class Game {
   private readonly panel: TuningPanel;
   private readonly input: Input;
 
+  private readonly way = wayThrough(this.level);
   private audio: GameAudio | null = null;
   private seed: number;
   private state: GameState;
@@ -85,6 +93,8 @@ export class Game {
   private seatWeight = 0;
   /** Hacia dónde se adelanta la cámara: 1 = hacia el baño. */
   private lookSide = 1;
+  /** Contestación de Eusebio que espera a que acabe de hablar el otro. */
+  private later: { key: Parameters<typeof lines>[0]; at: number } | null = null;
   private endedAt = 0;
   private resultShown = false;
   private readonly focus = new THREE.Vector3();
@@ -104,6 +114,7 @@ export class Game {
     this.input = new Input({
       tap: (at) => this.tap(at),
       grab: () => this.act(),
+      reply: (slot) => this.audio && this.closeup <= 0 && this.handle(reply(this.state, slot, this.tuning)),
       restart: () => this.restart(),
       togglePanel: () => this.panel.toggle(),
       anyKey: () => this.begin(),
@@ -186,6 +197,7 @@ export class Game {
     this.accumulator = 0;
     this.effects.reset();
     for (const door of this.hallway.doors) door.rotation.y = 0;
+    this.later = null;
     this.seat = null;
     this.seatWeight = 0;
     this.lookSide = 1;
@@ -237,6 +249,10 @@ export class Game {
       }
       this.audio.music.turbo = isTurbo(this.state);
     }
+    if (this.later && this.time > this.later.at) {
+      this.say(this.later.key);
+      this.later = null;
+    }
     this.draw(input, beat, this.accumulator / STEP, dt);
   }
 
@@ -252,6 +268,8 @@ export class Game {
       const { velocity, hardness } = this.physics.move(s.vel, STEP);
       this.handle(stepNurse(s, at, this.tuning, STEP));
       this.physics.moveNurse(s.nurse);
+      this.handle(stepVirtudes(s, at, this.tuning, STEP));
+      this.handle(stepBorja(s, at, this.way, this.tuning, STEP));
       this.handle(applyCollision(s, velocity, hardness, this.tuning));
       if (!s.day && at.x >= this.level.bathroom.x - 0.1 && Math.abs(at.z) < this.level.bathroom.halfWidth) this.handle(reachBathroom(s));
     }
@@ -309,7 +327,7 @@ export class Game {
         case 'grab':
           if (e.item === 'denture') {
             audio?.play('castanuela', { gain: 0.8 });
-            this.say(e.denture === 'own' ? 'say.grab.own' : 'say.grab.denture');
+            this.say(e.denture === 'own' ? 'say.grab.own' : e.denture === 'gold' ? 'say.grab.gold' : 'say.grab.denture');
             this.startCloseup(CLOSEUP.swap);
             break;
           }
@@ -327,10 +345,53 @@ export class Game {
         case 'caught':
           audio?.play('fallo', { gain: 0.8, rate: 0.8 });
           this.hud.hush();
-          this.hud.nurseSay(this.chatter.pick(lines('say.caught')), this.time, holdSeconds(s, this.tuning));
+          this.hud.talk('nurse', this.chatter.pick(lines('say.caught')), this.time, holdSeconds(s, this.tuning));
           break;
         case 'released':
           this.say('say.released');
+          break;
+        case 'insult': {
+          const texts = lines(`duel.${e.insult}` as 'duel.0');
+          this.hud.hush();
+          audio?.play('fallo', { gain: 0.5, rate: 1.4 });
+          this.hud.talk('virtudes', texts[0] ?? '', this.time, this.tuning.duelSeconds);
+          this.hud.showDuel((s.virtudes?.duel?.order ?? []).map((i) => texts[i + 1] ?? ''));
+          break;
+        }
+        case 'reply': {
+          const duel = s.virtudes?.duel;
+          const text = duel && e.answer !== 'late' ? lines(`duel.${duel.insult}` as 'duel.0')[1 + REPLIES.indexOf(e.answer)] : undefined;
+          this.hud.showDuel(null);
+          if (text) {
+            // Con la de caballo la intención es lo que cuenta.
+            this.hud.say(s.denture === 'horse' ? this.chatter.pick(lines('say.horse')) : pronounce(text, s.denture), this.time, this.tuning.duelReactSeconds + 0.6);
+          }
+          audio?.play(e.answer === 'good' ? 'tarea' : e.answer === 'dull' ? 'golpe' : 'fallo', { gain: 0.6 });
+          this.hud.talk('virtudes', this.chatter.pick(lines(s.denture === 'horse' && text ? 'say.duel.horse' : `say.duel.${e.answer}`)), this.time, this.tuning.duelReactSeconds + 1);
+          break;
+        }
+        case 'borjaComes':
+          audio?.play('silbido', { gain: 0.5, rate: 0.8 });
+          this.say('say.borjaComes');
+          break;
+        case 'borjaSearches':
+          this.hud.talk('borja', this.chatter.pick(lines('say.borja.searches')), this.time, 3.5);
+          break;
+        case 'borjaChases':
+          this.hud.talk('borja', this.chatter.pick(lines('say.borja.chases')), this.time);
+          break;
+        case 'borjaLeaves':
+          this.hud.talk('borja', this.chatter.pick(lines('say.borja.leaves')), this.time);
+          break;
+        case 'borjaCaught':
+          audio?.play('tarea', { gain: 0.7 });
+          this.hud.talk('borja', this.chatter.pick(lines(e.scared ? 'say.borja.scared' : 'say.borja.caught')), this.time, 3);
+          this.later = { key: 'say.borjaCaught', at: this.time + 1.8 };
+          break;
+        case 'goldStolen':
+          audio?.play('taponazo');
+          this.hud.talk('borja', this.chatter.pick(lines('say.borja.stole')), this.time, 3);
+          this.later = { key: 'say.goldStolen', at: this.time + 1.2 };
           break;
         case 'accident':
           audio?.play('charco');
@@ -507,6 +568,17 @@ export class Game {
       this.camera.lookAt(face.addScaledVector(new THREE.Vector3(CLOSEUP_DIR.z, 0, -CLOSEUP_DIR.x), -0.38));
       return;
     }
+    const v = s.virtudes;
+    if (v?.duel) {
+      // Discusión: los dos en plano, frente a frente.
+      s.heading = Math.atan2(v.z - z, v.x - x);
+      const ease = 1 - Math.exp(-dt * 5);
+      this.focus.lerp(new THREE.Vector3((x + v.x) / 2, DUEL_LOOK_Y, (z + v.z) / 2), ease);
+      this.cameraDistance += (DUEL_DISTANCE - this.cameraDistance) * ease;
+      this.camera.position.copy(this.focus).addScaledVector(DUEL_DIR, this.cameraDistance);
+      this.camera.lookAt(this.focus);
+      return;
+    }
     const close = s.motion === 'fallen' || s.phase !== 'playing';
     const ease = 1 - Math.exp(-dt * (close ? 4 : 3.2));
     const shift = s.phase === 'playing' ? 0 : RESULT_SHIFT;
@@ -518,6 +590,7 @@ export class Game {
     this.camera.position.copy(this.focus).addScaledVector(CAMERA_DIR, this.cameraDistance);
     this.camera.lookAt(this.focus);
     const sunZ = this.level.rooms.length > 0 ? this.focus.z : 0;
+    this.focus.y += (0.6 - this.focus.y) * ease;
     this.sun.target.position.set(this.focus.x, 0, sunZ);
     this.sun.position.set(this.focus.x + 4, 13, sunZ + 7);
   }
@@ -527,7 +600,10 @@ export class Game {
     const own = s.items.find((i) => i.denture === 'own');
     this.hud.update(s, this.tuning, this.level.bathroom.x - x, this.time, own ? Math.hypot(own.x - at.x, own.z - at.z) : null, this.goals(at));
     this.hud.placeSpeech(this.project(this.eusebio.headPosition(new THREE.Vector3())));
-    this.hud.placeNurseSpeech(this.project(this.residents.nurseHead(new THREE.Vector3())));
+    this.hud.placeVoice('nurse', this.project(this.residents.nurseHead(new THREE.Vector3())));
+    this.hud.placeVoice('virtudes', this.project(this.residents.virtudesHead(new THREE.Vector3())));
+    this.hud.placeVoice('borja', this.project(this.residents.borjaHead(new THREE.Vector3())));
+    if (s.virtudes?.duel?.answer === null) this.hud.duelLeft(1 - s.motionTime / this.tuning.duelSeconds);
     const item = nearestItem(s, at, this.tuning);
     const near = item ? null : nearestStation(s, at, this.tuning);
     if (item) {

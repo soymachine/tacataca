@@ -27,6 +27,8 @@ export interface Day {
   /** 0 = te trasladan a la Planta 3. */
   dignity: number;
   accidents: number;
+  /** Euros que quedan en la cartilla. */
+  inheritance: number;
   /** Lo que está haciendo sentado; `null` si está libre. */
   activity: Station | null;
   /** Lo ya descontado de la dignidad. */
@@ -39,6 +41,7 @@ export function createDay(plan: DayPlan, t: Tuning): Day {
     stations: plan.stations,
     dignity: t.dignityStart,
     accidents: 0,
+    inheritance: t.inheritanceStart,
     activity: null,
     counted: { falls: 0, scoldings: 0, accidents: 0 },
   };
@@ -90,6 +93,7 @@ export function stepDay(s: GameState, t: Tuning): GameEvent[] {
 
   if (s.motion === 'busy' && d.activity && s.motionTime >= activitySeconds(s, d.activity.id, t)) {
     if (d.activity.id === 'bed') {
+      if (s.denture === 'gold') d.inheritance += t.goldValue;
       s.phase = 'won';
       return [{ type: 'end', phase: 'won' }];
     }

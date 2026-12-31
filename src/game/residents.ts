@@ -3,6 +3,7 @@ import type { GameState } from '../core/player';
 import type { Tuning } from '../core/tuning';
 import type { Item, Nurse } from '../core/world';
 import { ball, box, clay, limb, mesh } from './shapes';
+import { BorjaView, VirtudesView } from './family';
 import { buildDentureItem } from './teeth';
 import { buildCane, buildWalker, CANE_LENGTH } from './walker';
 
@@ -12,8 +13,11 @@ export class Residents {
   private readonly items = new Map<Item, THREE.Object3D>();
   private readonly nurse = new NurseView();
 
+  private readonly virtudes = new VirtudesView();
+  private readonly borja = new BorjaView();
+
   constructor() {
-    this.group.add(this.nurse.group, this.nurse.sight);
+    this.group.add(this.nurse.group, this.nurse.sight, this.virtudes.group, this.borja.group);
   }
 
   update(s: GameState, t: Tuning, time: number, at: { x: number; z: number }): void {
@@ -37,6 +41,16 @@ export class Residents {
       }
     }
     this.nurse.update(s.nurse, s, t, time, at);
+    this.virtudes.update(s.virtudes, time, at);
+    this.borja.update(s.borja, time);
+  }
+
+  virtudesHead(target: THREE.Vector3): THREE.Vector3 {
+    return target.copy(this.virtudes.group.position).add(new THREE.Vector3(0, 1.85, 0));
+  }
+
+  borjaHead(target: THREE.Vector3): THREE.Vector3 {
+    return target.copy(this.borja.group.position).add(new THREE.Vector3(0, 2.3, 0));
   }
 
   nurseHead(target: THREE.Vector3): THREE.Vector3 {

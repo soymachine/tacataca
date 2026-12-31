@@ -97,3 +97,18 @@ test('A a ritmo activa el modo tacataca, y mantenerlo pulsado no', async ({ page
   });
   await until(page, () => window.__tacataca.state.rhythm.turbo);
 });
+
+test('las réplicas a Doña Virtudes van con X, Y y B', async ({ page }) => {
+  await page.goto('./?debug&seed=7');
+  await page.locator('.how').waitFor();
+  await press(page, 0);
+  await expect(async () => {
+    await press(page, 0);
+    await expect(page.locator('.hud.close')).toHaveCount(0, { timeout: 150 });
+  }).toPass();
+  await page.evaluate(() => window.__tacataca.moveTo(17.4, -1.2));
+  await expect(page.locator('.hud.duelling .duel li')).toHaveCount(3);
+  const slot = await page.evaluate(() => window.__tacataca.state.virtudes?.duel?.order.indexOf(0) ?? -1);
+  await press(page, [2, 3, 1][slot]!);
+  await until(page, () => window.__tacataca.state.stats.duelsWon === 1);
+});

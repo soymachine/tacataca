@@ -1,7 +1,7 @@
 import { TASKS, tasksDone } from '../core/day';
 import type { GameState } from '../core/player';
 import { el, keycap } from './dom';
-import { t } from './i18n';
+import { euros, t } from './i18n';
 
 export class Screens {
   private readonly title = el('div', 'screen title');
@@ -20,6 +20,7 @@ export class Screens {
       el('p', 'tagline', t('tagline')),
       el('ul', 'how', row(t('keyMove'), t('padMove'), t('howMove')), row(t('keyRush'), t('padRush'), t('howRush')), row(t('keyTap'), t('padTap'), t('howTap')), row(t('keyGrab'), t('padGrab'), t('howGrab')), row(t('keySave'), t('keySave'), t('howSave'))),
       el('p', 'start', t('start')),
+      el('p', 'version', t('version', { n: __VERSION__ })),
     );
   }
 
@@ -46,10 +47,10 @@ export class Screens {
           ...(d?.accidents ? [stat(t('result.accidents'), String(d.accidents))] : []),
           stat(t('result.time'), `${s.time.toFixed(1)} s`),
           stat(t('result.bones'), String(s.stats.falls)),
-          stat(t('result.saves'), String(s.stats.saves)),
+          ...(d ? [stat(t('result.inheritance'), euros(d.inheritance)), stat(t('result.duels'), `${s.stats.duelsWon}/${s.stats.duels}`), ...(s.stats.borjaCaught ? [stat(t('result.borja'), String(s.stats.borjaCaught))] : [])] : [stat(t('result.saves'), String(s.stats.saves))]),
           stat(t('result.denture'), t(`denture.${s.denture}`)),
           ...(s.stats.scoldings ? [stat(t('result.scoldings'), String(s.stats.scoldings))] : []),
-          stat(t('result.streak'), String(s.stats.bestStreak))),
+          ...(d ? [] : [stat(t('result.streak'), String(s.stats.bestStreak))])),
         el('p', 'again', keycap(t('keyRestart'), t('padRestart')), t(d ? 'result.againDay' : 'result.again'))),
     );
     this.result.classList.add('show');

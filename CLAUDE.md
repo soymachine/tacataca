@@ -1,7 +1,7 @@
 # Tacataca
 
 Comedia de supervivencia en 3D para navegador. Diseño completo: `docs/plan.md`.
-**Estado: fase 2, "Un lunes completo", empezada.** Hecho: bastón, pañal, Remedios, dentadura, cinco zonas, tres tareas y dignidad. Falta: Doña Virtudes y Borja. No añadir nada de la fase 3 en adelante sin que se pida.
+**Estado: fase 2, "Un lunes completo", construida.** Bastón, pañal, Remedios, dentadura, cinco zonas, tres tareas, dignidad, Doña Virtudes, Borja y herencia. Falta que un desconocido termine el día sin ayuda. No añadir nada de la fase 3 en adelante sin que se pida.
 Publicación: `.github/workflows/publicar.yml` sube `dist/` a GitHub Pages con cada cambio.
 
 ## Comandos
@@ -27,6 +27,7 @@ Publicación: `.github/workflows/publicar.yml` sube `dist/` a GitHub Pages con c
 
 ## Normas
 
+- La versión visible (`0.<fase>.<cambios en git>`) la calcula `vite.config.ts`; al cambiar de fase, subir `PHASE`.
 - El ritmo se mide con el reloj de Web Audio, nunca con fotogramas.
 - Azar de juego solo con `Rng` y semilla. `?seed=7` fija la partida; `?debug` expone `window.__tacataca`.
 - Todo texto visible va en `src/locales/es.json`.

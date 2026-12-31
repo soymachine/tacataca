@@ -81,6 +81,27 @@ body[data-device=gamepad] .for-keyboard, body:not([data-device=gamepad]) .for-ga
 .speech.show { opacity: 1; animation: say .22s cubic-bezier(.3, 1.8, .5, 1); }
 @keyframes say { from { transform: translate(-50%, -80%) scale(.5); } }
 
+/* Los insultos pueden ser largos: que quepan. */
+.speech.virtudes, .speech.borja { max-width: min(330px, 70vw); width: max-content; white-space: normal; text-align: center; }
+.speech.virtudes, .speech.virtudes::after { background: #ecd9f7; }
+.speech.borja, .speech.borja::after { background: #ffe0c4; }
+.duel { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: none; width: min(560px, 92vw); padding: 10px 14px 12px; background: var(--cream); border: 4px solid #7a4a96; border-radius: 14px; }
+.duel .label { background: #7a4a96; }
+.duel ol { display: grid; gap: 6px; margin: 8px 0 10px; padding: 0; list-style: none; }
+.duel li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; font-weight: 800; font-size: 16px; }
+.duel-time { height: 8px; background: #1d3b3330; border-radius: 4px; overflow: hidden; }
+.duel-time i { display: block; height: 100%; background: #7a4a96; }
+.hud.duelling .duel { display: block; animation: rise .2s ease-out; }
+@keyframes rise { from { transform: translate(-50%, 30px); } }
+.hud.duelling :is(.dash, .tasks, .teeth, .distance, .keys, .offer, .alert) { visibility: hidden; }
+.inheritance { display: none; margin-top: 6px; font-weight: 800; font-size: 15px; color: var(--cream); -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
+.hud.day .inheritance { display: block; }
+.inheritance.robbing { color: #ff9d86; }
+.alert { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); display: none; padding: 5px 14px; color: var(--cream); background: var(--red); border: 3px solid var(--cream); border-radius: 10px; }
+.alert.show { display: block; }
+.version { font-size: 13px; opacity: .7; }
+.keys .version { margin-left: 10px; }
+
 /* Remedios habla en su verde, para distinguirla de un vistazo. */
 .speech.nurse, .speech.nurse::after { background: #d9f4ee; }
 .diaper { margin-top: 6px; font-weight: 800; font-size: 14px; color: var(--cream); -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; }

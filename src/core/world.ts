@@ -1,3 +1,4 @@
+import type { BorjaPlan } from './borja';
 import type { DayPlan } from './day';
 import type { Tuning } from './tuning';
 import type { GameState } from './player';
@@ -6,12 +7,14 @@ import type { Denture, GameEvent, ItemType, Vec2 } from './types';
 
 /** Lo que hay en el pasillo además de muebles: objetos por coger y Remedios. */
 export interface WorldPlan {
-  items: { type: ItemType; x: number; z: number }[];
+  items: { type: ItemType; x: number; z: number; denture?: Exclude<Denture, 'none'> }[];
   nurse: NursePlan | null;
   /** Sitios donde puede aparecer el vaso con tu dentadura; vacío = ya la llevas puesta. */
   dentureSpots: Vec2[];
   /** Con plan de día hay tareas y dignidad; sin él, solo el pasillo. */
   day?: DayPlan;
+  virtudes?: Vec2;
+  borja?: BorjaPlan;
 }
 
 export interface NursePlan {

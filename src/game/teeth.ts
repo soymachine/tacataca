@@ -22,6 +22,7 @@ const SHAPES: Record<Exclude<Denture, 'none'>, Shape> = {
   own: { upper: { count: 6, width: 0.026, height: 0.032, y: 0.014, z: 0.03 }, lower: { count: 6, width: 0.024, height: 0.024, y: -0.02, z: 0.024 }, gum: 0.014, color: 0xfdf8e6 },
   huge: { upper: { count: 6, width: 0.044, height: 0.062, y: -0.022, z: 0.066 }, lower: { count: 6, width: 0.04, height: 0.042, y: -0.078, z: 0.056 }, gum: 0.015, color: 0xffffff },
   tiny: { upper: { count: 4, width: 0.013, height: 0.015, y: 0.009, z: 0.046 }, lower: { count: 4, width: 0.012, height: 0.012, y: -0.012, z: 0.044 }, gum: 0.006, color: 0xffffff },
+  gold: { upper: { count: 6, width: 0.032, height: 0.04, y: 0.004, z: 0.052 }, lower: { count: 6, width: 0.029, height: 0.03, y: -0.036, z: 0.046 }, gum: 0.01, color: 0xffc02e },
   horse: { upper: { count: 4, width: 0.044, height: 0.098, y: -0.042, z: 0.088 }, lower: { count: 4, width: 0.036, height: 0.042, y: -0.115, z: 0.07 }, gum: 0.015, color: 0xf0dfa4 },
 };
 /** Cuánto se retrasan los dientes hacia las comisuras. */
@@ -36,7 +37,7 @@ export interface Teeth {
 export function buildTeeth(type: Exclude<Denture, 'none'>): Teeth {
   const { upper, lower, gum, color } = SHAPES[type];
   const group = new THREE.Group();
-  const enamel = new THREE.MeshStandardMaterial({ color, roughness: 0.25 });
+  const enamel = type === 'gold' ? new THREE.MeshStandardMaterial({ color, roughness: 0.2, metalness: 0.35, emissive: 0x8a5200, emissiveIntensity: 0.5 }) : new THREE.MeshStandardMaterial({ color, roughness: 0.25 });
   const pink = clay(0xd9727a);
   const row = (r: Row, gumSide: number): THREE.Group => {
     const g = new THREE.Group();
@@ -86,6 +87,10 @@ export function buildMouth(type: Exclude<Denture, 'own'>): Mouth {
     case 'huge':
       cavity.add(oval(lip, 0.148, 0.078, 0.05, -0.006), oval(dark, 0.134, 0.066, 0.05, 0.004));
       for (const o of cavity.children) o.position.y = -0.045;
+      break;
+    case 'gold':
+      cavity.add(oval(lip, 0.112, 0.056, 0.05, -0.004), oval(dark, 0.1, 0.046, 0.05, 0.006));
+      for (const o of cavity.children) o.position.y = -0.016;
       break;
     case 'horse':
       cavity.add(oval(lip, 0.116, 0.092, 0.06, 0), oval(dark, 0.102, 0.08, 0.06, 0.01));

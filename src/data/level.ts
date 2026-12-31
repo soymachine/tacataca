@@ -84,3 +84,25 @@ export function surfaceAt(l: Level, p: Vec2): Surface {
   for (const s of l.surfaces) if (p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1) return s.type;
   return 'floor';
 }
+
+/** Siguiente parada de un sitio a otro pasando por las puertas; `to` si ya hay paso libre. */
+export function wayThrough(l: Level): (from: Vec2, to: Vec2) => Vec2 {
+  const z = -l.halfWidth - THICK / 2;
+  return (from, to) => {
+    const here = roomAt(l, from);
+    const there = roomAt(l, to);
+    const inBath = from.x > l.length;
+    if (!here && inBath !== to.x > l.length) {
+      const lined = Math.abs(from.z) < l.bathroom.halfWidth - 0.3;
+      return { x: l.length + (lined === inBath ? -0.7 : 0.7), z: 0 };
+    }
+    if (here !== there) {
+      const [a, b] = (here ?? there)!.door;
+      const door = { x: (a + b) / 2, z: here ? z + 0.7 : z - 0.7 };
+      // Primero se pone a la altura de la puerta; luego la cruza.
+      const lined = from.x > a + 0.3 && from.x < b - 0.3;
+      return lined ? door : { x: door.x, z: here ? z - 0.7 : z + 0.7 };
+    }
+    return to;
+  };
+}
