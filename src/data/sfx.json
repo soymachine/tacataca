@@ -28,7 +28,21 @@
     "gain": 0.8
   },
   "paso": {
-    "file": "sfx/paso.wav"
+    "gain": 0.55,
+    "rateSpread": 0.07,
+    "gainSpread": 0.25,
+    "files": [
+      "sfx/paso-1.wav",
+      "sfx/paso-2.wav",
+      "sfx/paso-3.wav",
+      "sfx/paso-4.wav",
+      "sfx/paso-5.wav",
+      "sfx/paso-6.wav",
+      "sfx/paso-7.wav",
+      "sfx/paso-8.wav",
+      "sfx/paso-9.wav",
+      "sfx/paso-10.wav"
+    ]
   },
   "choque": {
     "file": "sfx/choque.wav"

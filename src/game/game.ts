@@ -198,7 +198,7 @@ export class Game {
     for (const e of events) {
       switch (e.type) {
         case 'step':
-          audio?.play('paso', { gain: this.input.read().rush ? 0.5 : 0.3, rate: e.foot ? 1.1 : 0.95 });
+          audio?.play('paso', { gain: isTurbo(s) ? 0.45 : isRushing(s, this.input.read()) ? 0.8 : 0.6, rate: e.foot ? 1.03 : 0.97 });
           break;
         case 'bump':
           audio?.play('choque', { gain: Math.min(1, 0.35 + e.strength * 0.25) });

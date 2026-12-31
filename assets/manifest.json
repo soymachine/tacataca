@@ -71,13 +71,25 @@
   },
   {
     "id": "paso",
-    "file": "public/sfx/paso.wav",
+    "file": "assets/source/paso.wav",
     "model": "elevenlabs/sound-effects/v3",
     "prompt": "Single soft shuffling footstep of a felt house slipper dragging on a tiled floor, dry, close, quiet, one step only",
     "seconds": 0.5,
     "date": "2026-12-31T11:53:14.482Z",
     "requestId": "01a2cbf2-6bea-7a52-98d2-c597576e8318",
-    "trimmedMs": 182
+    "trimmedMs": 182,
+    "derived": [
+      "public/sfx/paso-1.wav",
+      "public/sfx/paso-2.wav",
+      "public/sfx/paso-3.wav",
+      "public/sfx/paso-4.wav",
+      "public/sfx/paso-5.wav",
+      "public/sfx/paso-6.wav",
+      "public/sfx/paso-7.wav",
+      "public/sfx/paso-8.wav",
+      "public/sfx/paso-9.wav",
+      "public/sfx/paso-10.wav"
+    ]
   },
   {
     "id": "choque",

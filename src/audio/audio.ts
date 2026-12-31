@@ -5,19 +5,32 @@ import track from '../data/track.json';
 import { Music } from './music';
 import { synthBank, type SfxName } from './synth';
 
-const entries = sfxFiles as Partial<Record<SfxName, { file: string | null; gain: number }>>;
+interface SfxEntry {
+  file?: string;
+  /** Varias versiones del mismo sonido: se alternan sin repetir la anterior. */
+  files?: string[];
+  gain?: number;
+  /** Variación al azar en cada uso: 0.1 = ±10 %. */
+  rateSpread?: number;
+  gainSpread?: number;
+}
+
+const entries = sfxFiles as Partial<Record<SfxName, SfxEntry>>;
 
 export class GameAudio {
   readonly clock: BeatClock;
   readonly music: Music;
-  private readonly bank: Record<SfxName, AudioBuffer>;
+  private readonly bank: Map<SfxName, AudioBuffer[]>;
+  private readonly lastVersion = new Map<SfxName, AudioBuffer>();
+  /** Solo para que los sonidos varíen; no toca el azar de la partida. */
+  private readonly rng = new Rng(17);
   private readonly sfxOut: GainNode;
 
   private constructor(
     private readonly ctx: AudioContext,
     bpm: number,
   ) {
-    this.bank = synthBank(ctx);
+    this.bank = new Map(Object.entries(synthBank(ctx)).map(([name, buffer]) => [name as SfxName, [buffer]]));
     const master = ctx.createDynamicsCompressor();
     master.connect(ctx.destination);
     this.sfxOut = ctx.createGain();
@@ -61,11 +74,26 @@ export class GameAudio {
     if (this.blocked) return;
     const src = this.ctx.createBufferSource();
     const amp = this.ctx.createGain();
-    src.buffer = this.bank[name];
-    src.playbackRate.value = rate;
-    amp.gain.value = gain * (entries[name]?.gain ?? 1);
+    const entry = entries[name];
+    src.buffer = this.pickVersion(name);
+    src.playbackRate.value = rate * this.around(entry?.rateSpread);
+    amp.gain.value = gain * (entry?.gain ?? 1) * this.around(entry?.gainSpread);
     src.connect(amp).connect(this.sfxOut);
     src.start(delay > 0 ? this.ctx.currentTime + delay : 0);
+  }
+
+  private pickVersion(name: SfxName): AudioBuffer | null {
+    const versions = this.bank.get(name) ?? [];
+    const last = this.lastVersion.get(name);
+    const fresh = versions.length > 1 ? versions.filter((v) => v !== last) : versions;
+    if (fresh.length === 0) return null;
+    const picked = this.rng.pick(fresh);
+    this.lastVersion.set(name, picked);
+    return picked;
+  }
+
+  private around(spread = 0): number {
+    return 1 + (this.rng.next() * 2 - 1) * spread;
   }
 
   private async loadTrack(): Promise<void> {
@@ -86,9 +114,10 @@ export class GameAudio {
   /** Los archivos generados sustituyen a los provisionales; si uno falla, queda el provisional. */
   private async loadFiles(): Promise<void> {
     for (const [name, entry] of Object.entries(entries)) {
-      if (!entry.file) continue;
+      const files = entry.files ?? (entry.file ? [entry.file] : []);
+      if (files.length === 0) continue;
       try {
-        this.bank[name as SfxName] = await this.fetchAudio(entry.file);
+        this.bank.set(name as SfxName, await Promise.all(files.map((file) => this.fetchAudio(file))));
       } catch (error) {
         console.warn(`Sonido "${name}" no disponible, se usa el provisional`, error);
       }
