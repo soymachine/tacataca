@@ -37,6 +37,7 @@ test('el lunes se juega entero: dientes, desayuno, baño y siesta', async ({ pag
   await goTo(page, 'bed');
   await expect(page.locator('.offer.show')).toContainText('siesta');
   await page.keyboard.press('KeyE');
+  await expect(page.locator('.speech.show:not(.nurse, .virtudes, .borja)')).toHaveText('Un día más, un día menos.', { timeout: 20_000 });
   await expect(page.locator('.result.show')).toContainText('Lunes redondo', { timeout: 20_000 });
   await page.screenshot({ path: 'captures/lunes-superado.png' });
   expect(errors).toEqual([]);

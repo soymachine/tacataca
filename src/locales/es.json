@@ -209,6 +209,7 @@
   "say.sit.toilet": ["Por fin solos.", "Ahhh…"],
   "say.sit.breakfast": ["A ver ese pan.", "¿Esto es café o amenaza?"],
   "say.sit.bed": ["Cinco minutitos."],
+  "say.dayEnd": ["Un día más, un día menos."],
   "say.stand.toilet": ["Como nuevo.", "Diez años menos."],
   "say.stand.breakfast": ["Con esto tiro hasta la merienda.", "Ese café va directo abajo."],
   "say.task.failed": ["¡Me han cerrado el comedor!", "Pues ya no quería."],
