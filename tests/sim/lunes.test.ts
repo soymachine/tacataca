@@ -4,6 +4,7 @@ import { stepDenture } from '../../src/core/denture';
 import { applyCollision, createGame, step, type GameState } from '../../src/core/player';
 import { reply, REPLIES, stepVirtudes } from '../../src/core/virtudes';
 import { stepBorja } from '../../src/core/borja';
+import { stepQuirks } from '../../src/core/quirks';
 import { grab, stepNurse } from '../../src/core/world';
 import { areaAt, mondayLevel as level, surfaceAt, wayThrough } from '../../src/data/level';
 import { defaultTuning } from '../../src/data/tuning';
@@ -55,6 +56,7 @@ function playDay(seed: number, goals: Goal[], hurry: boolean): GameState {
     peak = Math.max(peak, s.bladder);
     stepDay(s, t);
     const { velocity, hardness } = physics.move(s.vel, DT);
+    stepQuirks(s, input, at, t, DT);
     stepNurse(s, at, t, DT);
     stepVirtudes(s, at, t, DT);
     stepBorja(s, at, way, t, DT);

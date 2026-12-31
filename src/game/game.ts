@@ -11,6 +11,7 @@ import { loadTuning, TuningPanel } from '../ui/panel';
 import type { Screens } from '../ui/screens';
 import { activitySeconds, nearestStation, stepDay, TASKS_NEEDED, tasksDone, useStation, type Station } from '../core/day';
 import { stepBorja } from '../core/borja';
+import { stepQuirks } from '../core/quirks';
 import { reply, REPLIES, stepVirtudes } from '../core/virtudes';
 import { stepDenture } from '../core/denture';
 import { grab, holdSeconds, nearestItem, stepNurse } from '../core/world';
@@ -40,6 +41,10 @@ const WALK_IN = 1;
 const SIT_DOWN = 0.7;
 /** La frase de fin del día sigue un rato junto al cartel de resultados. */
 const DAY_END_SPEECH = 5;
+/** Lo de la rodilla y la lluvia hay que poder leerlo andando. */
+const QUIRK_SECONDS = 2.8;
+/** Lo que tarda en caérsele la cabeza (s). */
+const NOD_OFF = 0.9;
 /** Primer plano de la boca: segundos al despertar y al cambiarse los dientes. */
 const CLOSEUP = { wake: 4, swap: 1.5 };
 const CLOSEUP_DISTANCE = 2.1;
@@ -89,6 +94,10 @@ export class Game {
   private readonly lastRagdoll = new Map<string, Transform>();
   private lastTap = -10;
   private lastRecover = -10;
+  private lastKnee = -10;
+  private lastGas = -10;
+  /** Lo dormido que está, 0-1. */
+  private asleep = 0;
   private lastBump = -10;
   /** Mientras dura, la partida espera. */
   private closeup = 0;
@@ -215,7 +224,8 @@ export class Game {
     this.previous = this.physics.position;
     this.propsBefore.length = 0;
     this.lastRagdoll.clear();
-    this.lastTap = this.lastRecover = this.lastBump = -10;
+    this.lastTap = this.lastRecover = this.lastBump = this.lastKnee = this.lastGas = -10;
+    this.asleep = 0;
     this.resultShown = false;
     this.accumulator = 0;
     this.effects.reset();
@@ -289,6 +299,7 @@ export class Game {
     this.handle(stepDay(s, this.tuning));
     if (s.phase === 'playing') {
       const { velocity, hardness } = this.physics.move(s.vel, STEP);
+      this.handle(stepQuirks(s, input, at, this.tuning, STEP));
       this.handle(stepNurse(s, at, this.tuning, STEP));
       this.physics.moveNurse(s.nurse);
       this.handle(stepVirtudes(s, at, this.tuning, STEP));
@@ -416,6 +427,40 @@ export class Game {
           this.talk('borja', this.chatter.pick(lines('say.borja.stole')), 3);
           this.later = { key: 'say.goldStolen', at: this.time + 1.2 };
           break;
+        case 'story': {
+          const text = lines(`story.${e.story}` as 'story.0')[e.line] ?? '';
+          this.speak(s.denture === 'horse' ? this.chatter.pick(lines('say.horse')) : pronounce(text, s.denture), this.tuning.storyLineSeconds);
+          break;
+        }
+        case 'doze':
+          if (e.witness) this.talk(e.witness, this.chatter.pick(lines(`say.doze.${e.witness}`)), 3.2);
+          break;
+        case 'snore':
+          audio?.play('ronquido', { gain: 0.7 });
+          // Sin mover la boca: ronca, no habla.
+          this.hud.say(this.chatter.pick(lines('say.snore')), this.time, this.tuning.snoreSeconds * 0.8);
+          break;
+        case 'wake':
+          this.lastRecover = this.time;
+          audio?.play('quejido2', { gain: 0.6, rate: 1.2 });
+          this.say('say.wake');
+          break;
+        case 'kneeCreak':
+          this.lastKnee = this.time;
+          audio?.play('crujido', { gain: 0.6, rate: 1.35 });
+          this.say('say.kneeCreak', QUIRK_SECONDS);
+          break;
+        case 'rain':
+          audio?.play('lluvia', { gain: 0.35 });
+          this.say('say.rain', QUIRK_SECONDS);
+          break;
+        case 'gas':
+          this.lastGas = this.time;
+          audio?.play('pedo', { gain: 0.9, rate: 0.9 + this.chatter.next() * 0.25 });
+          this.effects.gas(x - Math.cos(s.heading) * 0.5, z - Math.sin(s.heading) * 0.5);
+          this.later = { key: 'say.gas', at: this.time + 0.9 };
+          if (e.witness) this.talk(e.witness, this.chatter.pick(lines(`say.gas.${e.witness}`)), 3);
+          break;
         case 'accident':
           audio?.play('charco');
           this.effects.accident(x, z);
@@ -541,6 +586,9 @@ export class Game {
       view.quaternion.slerpQuaternions(before.q, cur.q, alpha);
     });
 
+    // Se duerme poco a poco y se despierta de golpe.
+    if (s.quirks?.asleep) this.asleep = Math.min(1, this.asleep + dt / NOD_OFF);
+    else this.asleep = Math.max(0, this.asleep - dt * 6);
     const weight = s.motion === 'fallen' ? 1 : s.motion === 'gettingUp' ? 1 - THREE.MathUtils.smoothstep(s.motionTime / this.tuning.getUpSeconds, 0, 1) : 0;
     this.eusebio.update(x, z, {
       state: s,
@@ -549,6 +597,9 @@ export class Game {
       beat: beat - Math.floor(beat),
       sinceTap: this.time - this.lastTap,
       sinceRecover: this.time - this.lastRecover,
+      sinceKnee: this.time - this.lastKnee,
+      sinceGas: this.time - this.lastGas,
+      asleep: THREE.MathUtils.smoothstep(this.asleep, 0, 1),
       time: this.time,
       seated,
       showing: this.closeup > 0,

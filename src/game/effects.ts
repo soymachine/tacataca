@@ -2,10 +2,15 @@ import * as THREE from 'three';
 
 const RING = 0.8;
 const TARGET_COLOR = 0x1d5c4a;
+const DUST = 0xf7efd9;
+const GAS = 0xa3c23c;
 
 interface Puff {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   life: number;
+  /** Vidas por segundo que pierde, y tamaño respecto al polvo. */
+  fade: number;
+  size: number;
   vx: number;
   vz: number;
 }
@@ -30,10 +35,10 @@ export class Effects {
     this.group.add(this.target, this.incoming, this.puddle);
     const geometry = new THREE.SphereGeometry(0.1, 8, 6);
     for (let i = 0; i < 40; i++) {
-      const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0xf7efd9, transparent: true, depthWrite: false }));
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: DUST, transparent: true, depthWrite: false }));
       mesh.visible = false;
       this.group.add(mesh);
-      this.puffs.push({ mesh, life: 0, vx: 0, vz: 0 });
+      this.puffs.push({ mesh, life: 0, fade: 2.2, size: 1, vx: 0, vz: 0 });
     }
     this.reset();
   }
@@ -57,6 +62,27 @@ export class Effects {
       p.vx = Math.cos(a) * 1.3;
       p.vz = Math.sin(a) * 1.3;
       p.mesh.position.set(x + Math.cos(a) * spread, 0.08, z + Math.sin(a) * spread);
+      p.size = 1;
+      p.fade = 2.2;
+      p.mesh.material.color.set(DUST);
+      p.mesh.visible = true;
+    }
+  }
+
+  /** Nubecilla verde a la altura del pantalón, que se queda flotando. */
+  gas(x: number, z: number): void {
+    for (let i = 0; i < 7; i++) {
+      const p = this.puffs[this.nextPuff];
+      this.nextPuff = (this.nextPuff + 1) % this.puffs.length;
+      if (!p) continue;
+      const a = i * 2.4;
+      p.life = 1;
+      p.fade = 0.55;
+      p.size = 1.5;
+      p.vx = Math.cos(a) * 0.22;
+      p.vz = Math.sin(a) * 0.22;
+      p.mesh.position.set(x + Math.cos(a) * 0.14, 0.45 + (i % 3) * 0.1, z + Math.sin(a) * 0.14);
+      p.mesh.material.color.set(GAS);
       p.mesh.visible = true;
     }
   }
@@ -74,12 +100,12 @@ export class Effects {
   update(dt: number, x: number, z: number, beat: number, showRing: boolean, turbo: boolean): void {
     for (const p of this.puffs) {
       if (p.life <= 0) continue;
-      p.life -= dt * 2.2;
+      p.life -= dt * p.fade;
       p.mesh.visible = p.life > 0;
       p.mesh.position.x += p.vx * dt * p.life;
       p.mesh.position.z += p.vz * dt * p.life;
       p.mesh.position.y += dt * 0.45;
-      p.mesh.scale.setScalar(0.6 + (1 - p.life) * 1.5);
+      p.mesh.scale.setScalar((0.6 + (1 - p.life) * 1.5) * p.size);
       p.mesh.material.opacity = Math.max(0, p.life) * 0.75;
     }
 

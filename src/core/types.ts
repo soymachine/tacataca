@@ -15,6 +15,8 @@ export type Phase = 'playing' | 'won' | 'accident' | 'hospital' | 'planta3';
 export type Motion = 'upright' | 'stumble' | 'fallen' | 'gettingUp' | 'held' | 'busy' | 'duel';
 export type ItemType = 'cane' | 'walker' | 'diaper' | 'denture';
 export type Denture = 'own' | 'huge' | 'tiny' | 'horse' | 'gold' | 'none';
+/** Quién estaba delante. */
+export type Witness = 'nurse' | 'virtudes' | 'borja';
 export type Support = 'walker' | 'cane';
 
 export interface PlayerInput {
@@ -56,4 +58,11 @@ export type GameEvent =
   | { type: 'goldStolen' }
   | { type: 'taskDone'; task: TaskId }
   | { type: 'taskFailed'; task: TaskId }
+  | { type: 'story'; story: number; line: number }
+  | { type: 'doze'; witness: Witness | null }
+  | { type: 'snore' }
+  | { type: 'wake' }
+  | { type: 'kneeCreak' }
+  | { type: 'rain' }
+  | { type: 'gas'; witness: Witness | null }
   | { type: 'end'; phase: Exclude<Phase, 'playing'> };
