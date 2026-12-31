@@ -36,17 +36,20 @@ test('el pañal salva de un accidente', async ({ page }) => {
 test('Remedios para a quien corre, y andando no', async ({ page }) => {
   const errors = await open(page);
   // Viene de frente por su tramo; él entra por delante de ella.
-  await page.evaluate(() => {
+  const meet = () => page.evaluate(() => {
     window.__tacataca.moveTo(32.2, 0.5);
     const { nurse } = window.__tacataca.state;
     if (nurse) Object.assign(nurse, { x: 37, facing: -1 });
   });
+  await meet();
   await page.keyboard.down('KeyD');
   await page.waitForTimeout(700);
   expect((await state(page)).scoldings).toBe(0);
   // Quieto durante la captura: si no, le da tiempo a pasar de largo.
   await page.keyboard.up('KeyD');
   await page.screenshot({ path: 'captures/remedios-ronda.png' });
+  // La captura tarda lo que quiera y ella sigue andando: se vuelven a colocar.
+  await meet();
   await page.keyboard.down('ShiftLeft');
   await page.keyboard.down('KeyD');
   await expect.poll(async () => (await state(page)).motion).toBe('held');

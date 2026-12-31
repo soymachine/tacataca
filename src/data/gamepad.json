@@ -2,5 +2,5 @@
   "deadzone": 0.22,
   "triggerThreshold": 0.3,
   "pollMs": 4,
-  "buttons": { "tap": 0, "grab": 2, "reply": [2, 3, 1], "rush": 7, "panel": 8, "restart": 9, "up": 12, "down": 13, "left": 14, "right": 15 }
+  "buttons": { "tap": 0, "grab": 2, "map": 3, "reply": [2, 3, 1], "rush": 7, "panel": 8, "restart": 9, "up": 12, "down": 13, "left": 14, "right": 15 }
 }

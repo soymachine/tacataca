@@ -3,6 +3,7 @@ import { TASKS, TASKS_NEEDED, tasksDone, type TaskId } from '../core/day';
 import type { BoneId, Denture } from '../core/types';
 import type { Tuning } from '../core/tuning';
 import { el, keycap } from './dom';
+import type { Minimap } from './minimap';
 import { euros, lines, t } from './i18n';
 
 export interface ScreenPoint {
@@ -59,7 +60,7 @@ export class Hud {
   private readonly closeup = el('div', 'closeup', this.closeTop, this.closeName, this.closeText, this.closeTasks, el('small', '', t('denture.skip')));
   private readonly turboBanner = el('div', 'turbo-banner', t('turbo'));
   private readonly root = el(
-    'div', 'hud', this.bladder, this.distance, this.bones,
+    'div', 'hud', this.bladder, this.distance,
     el('div', 'dash', this.level, this.rhythm), this.rescue, this.speech, ...Object.values(this.voices).map((v) => v.node), this.duel, this.alert, this.offer, this.closeup, this.turboBanner, this.muted,
     el('div', 'keys', el('span', 'for-keyboard', t('hintKeys')), el('span', 'for-gamepad', t('hintPad')), el('span', 'version', t('version', { n: __VERSION__.split(' ')[0] ?? '' }))),
   );
@@ -67,7 +68,10 @@ export class Hud {
   private shownBones = '';
   private shownTasks = '';
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, map: Minimap) {
+    // El plano grande, por encima de todo; el pequeño, bajo los bocadillos.
+    this.root.prepend(el('div', 'corner', map.small, this.bones));
+    this.root.append(map.big);
     parent.append(this.root);
   }
 

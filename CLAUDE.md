@@ -23,6 +23,7 @@ Publicación: `.github/workflows/publicar.yml` sube `dist/` a GitHub Pages con c
 - `src/game/rig.ts` mueve el esqueleto con giros sobre la postura original; `eusebio.ts` decide la pose y `cast.ts` (`Puppet`) mueve a Virtudes, Borja y Remedios, cuyas poses están en `family.ts`.
 - `src/game/` escena, cámara, Eusebio, Rapier y bucle a paso fijo. Rapier mueve y avisa de choques; `core` decide qué significan.
 - `src/audio/` reloj de pulsos, música y efectos.
+- `src/data/map.ts` decide qué sale en el mapa y `src/ui/minimap.ts` lo dibuja a partir del nivel: una zona nueva en los datos sale sola.
 - `src/ui/` indicadores, carteles y panel F1 (HTML/CSS). `src/locales/` textos.
 
 ## Normas

@@ -47,6 +47,7 @@ export class GamepadInput {
       this.onUse();
       if (fresh.includes(buttons.tap)) this.actions.tap(stamp(pad));
       if (fresh.includes(buttons.grab)) this.actions.grab();
+      if (fresh.includes(buttons.map)) this.actions.toggleMap();
       const slot = buttons.reply.findIndex((b) => fresh.includes(b));
       if (slot >= 0) this.actions.reply(slot);
       if (fresh.includes(buttons.restart)) this.actions.restart();

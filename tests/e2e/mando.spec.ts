@@ -69,7 +69,7 @@ test('stick, zona muerta, prisa con RT y salvarse con el stick contrario', async
   expect(await page.evaluate(() => window.__tacataca.state.stats)).toMatchObject({ saves: 1, falls: 0 });
 });
 
-test('Start reinicia y Select abre los ajustes', async ({ page }) => {
+test('Start reinicia, Select abre los ajustes e Y el plano', async ({ page }) => {
   await set(page, { axes: [1, 0, 0, 0] });
   await until(page, () => window.__tacataca.position.x > 2.6);
   await set(page, { axes: [0, 0, 0, 0] });
@@ -77,6 +77,10 @@ test('Start reinicia y Select abre los ajustes', async ({ page }) => {
   expect(await page.evaluate(() => window.__tacataca.position.x)).toBeLessThan(2.2);
   await press(page, 8);
   await expect(page.locator('.panel.show')).toBeVisible();
+  await press(page, 3);
+  await expect(page.locator('.bigmap')).toBeVisible();
+  await press(page, 3);
+  await expect(page.locator('.bigmap')).toBeHidden();
 });
 
 test('A a ritmo activa el modo tacataca, y mantenerlo pulsado no', async ({ page }) => {

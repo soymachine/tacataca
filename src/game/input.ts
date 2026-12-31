@@ -12,6 +12,8 @@ export interface Actions {
   grab(): void;
   /** Réplica elegida, de 0 a 2. */
   reply(slot: number): void;
+  toggleMap(): void;
+  closeMap(): void;
   restart(): void;
   togglePanel(): void;
   anyKey(): void;
@@ -38,6 +40,8 @@ export class Input {
       if (e.code === 'KeyE') actions.grab();
       const digit = /^(?:Digit|Numpad)([1-3])$/.exec(e.code)?.[1];
       if (digit) actions.reply(Number(digit) - 1);
+      if (e.code === 'KeyM') actions.toggleMap();
+      if (e.code === 'Escape') actions.closeMap();
       if (e.code === 'KeyR') actions.restart();
       actions.anyKey();
     });

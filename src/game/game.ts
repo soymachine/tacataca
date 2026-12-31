@@ -1,3 +1,4 @@
+import { Minimap } from '../ui/minimap';
 import * as THREE from 'three';
 import { GameAudio } from '../audio/audio';
 import { applyCollision, createGame, hasWalker, isRushing, isTurbo, reachBathroom, step, tapWalker, type GameState } from '../core/player';
@@ -64,6 +65,7 @@ export class Game {
   private readonly residents: Residents;
   private readonly tuning = loadTuning();
   private readonly hud: Hud;
+  private readonly map = new Minimap(this.level, () => this.toggleMap());
   private readonly panel: TuningPanel;
   private readonly input: Input;
 
@@ -111,12 +113,14 @@ export class Game {
     this.previous = this.physics.position;
 
     this.setupScene(parent);
-    this.hud = new Hud(parent);
+    this.hud = new Hud(parent, this.map);
     this.panel = new TuningPanel(parent, this.tuning);
     this.input = new Input({
       tap: (at) => this.tap(at),
       grab: () => this.act(),
-      reply: (slot) => this.audio && this.closeup <= 0 && this.handle(reply(this.state, slot, this.tuning)),
+      reply: (slot) => this.audio && !this.waiting && this.handle(reply(this.state, slot, this.tuning)),
+      toggleMap: () => this.toggleMap(),
+      closeMap: () => (this.map.open = false),
       restart: () => this.restart(),
       togglePanel: () => this.panel.toggle(),
       anyKey: () => this.begin(),
@@ -164,6 +168,18 @@ export class Game {
     this.startCloseup(CLOSEUP.wake, true);
   }
 
+  /** La partida espera: primer plano o plano abierto. */
+  private get waiting(): boolean {
+    return this.closeup > 0 || this.map.open;
+  }
+
+  /** Abrirlo para la partida, así que no vale para librarse de un tropiezo o de una discusión. */
+  private toggleMap(): void {
+    const s = this.state;
+    const busy = s.motion === 'stumble' || s.motion === 'duel' || s.phase !== 'playing';
+    this.map.open = !this.map.open && this.audio !== null && this.closeup <= 0 && !busy;
+  }
+
   /** Eusebio se vuelve hacia la cámara y enseña lo que lleva puesto. */
   private startCloseup(seconds: number, waking = false): void {
     if (this.closeup > 0) this.endCloseup();
@@ -185,6 +201,7 @@ export class Game {
 
   private restart(nextSeed = true): void {
     this.closeup = 0;
+    this.map.open = false;
     this.hud.showCloseup(null);
     if (nextSeed) this.seed++;
     this.state = createGame(this.seed, this.tuning, this.level);
@@ -215,7 +232,7 @@ export class Game {
   }
 
   private tap(performanceTime: number): void {
-    if (!this.audio || this.closeup > 0) return;
+    if (!this.audio || this.waiting) return;
     const events = tapWalker(this.state, this.beatNow(performanceTime), this.tuning);
     if (events.length === 0) return;
     this.lastTap = this.time;
@@ -225,7 +242,7 @@ export class Game {
 
   /** E: primero lo que haya que coger; si no, el sitio donde sentarse. */
   private act(): void {
-    if (!this.audio || this.closeup > 0) return;
+    if (!this.audio || this.waiting) return;
     const at = this.physics.position;
     const grabbed = grab(this.state, at, this.tuning);
     this.handle(grabbed.length > 0 ? grabbed : useStation(this.state, at, this.tuning));
@@ -241,7 +258,7 @@ export class Game {
       this.closeup = 1;
       this.endCloseup();
     }
-    if (this.audio && this.closeup <= 0) {
+    if (this.audio && !this.waiting) {
       this.hud.setSoundBlocked(this.audio.blocked && this.state.time > 1);
       this.audio.clock.setBpm(this.tuning.bpm);
       this.accumulator += dt;
@@ -519,7 +536,7 @@ export class Game {
       showing: this.closeup > 0,
     }, weight, (name) => this.ragdollTransform(name));
     this.residents.update(s, this.tuning, this.time, { x, z });
-    this.effects.update(dt, x, z, beat, s.phase === 'playing' && s.motion === 'upright' && hasWalker(s) && this.audio !== null && this.closeup <= 0, isTurbo(s));
+    this.effects.update(dt, x, z, beat, s.phase === 'playing' && s.motion === 'upright' && hasWalker(s) && this.audio !== null && !this.waiting, isTurbo(s));
 
     this.moveCamera(x, z, dt);
     this.drawHud(x, now, sinceEnd);
@@ -601,6 +618,7 @@ export class Game {
     const s = this.state;
     const own = s.items.find((i) => i.denture === 'own');
     this.hud.update(s, this.tuning, this.level.bathroom.x - x, this.time, own ? Math.hypot(own.x - at.x, own.z - at.z) : null, this.goals(at));
+    this.map.update(s, at);
     this.hud.placeSpeech(this.project(this.eusebio.headPosition(new THREE.Vector3())));
     for (const who of ['nurse', 'virtudes', 'borja'] as const) this.hud.placeVoice(who, this.project(this.residents.head(who, new THREE.Vector3())));
     if (s.virtudes?.duel?.answer === null) this.hud.duelLeft(1 - s.motionTime / this.tuning.duelSeconds);

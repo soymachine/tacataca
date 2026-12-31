@@ -10,6 +10,7 @@ npm run dev
 | Teclado | Mando | Acción |
 | --- | --- | --- |
 | WASD o flechas | Stick izquierdo o cruceta | Caminar |
+| M | Y | Abrir el plano entero (pausa la partida) |
 | Shift | RT | Darse prisa (gasta equilibrio) |
 | Espacio | A | Golpe de andador: cuatro a ritmo activan el modo tacataca |
 | Dirección contraria | Stick contrario | Salvarse de un tropiezo |

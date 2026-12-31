@@ -25,7 +25,7 @@ body[data-device=gamepad] .for-keyboard, body:not([data-device=gamepad]) .for-ga
 
 .hud { position: fixed; inset: 0; pointer-events: none; overflow: hidden; visibility: hidden; }
 .hud.on { visibility: visible; }
-.hud.ended :is(.dash, .distance) { visibility: hidden; }
+.hud.ended :is(.dash, .distance, .minimap) { visibility: hidden; }
 .hud.day.ended .bladder { visibility: hidden; }
 .bladder { position: absolute; top: 18px; left: 20px; width: min(280px, 30vw); }
 .tube { height: 26px; margin-top: 3px; padding: 4px; background: var(--cream); border: 3px solid var(--deep); border-radius: 15px; }
@@ -39,7 +39,8 @@ body[data-device=gamepad] .for-keyboard, body:not([data-device=gamepad]) .for-ga
   font: 400 21px var(--display); color: var(--cream); background: var(--green);
   border: 3px solid var(--cream); border-radius: 10px; box-shadow: 0 3px 0 var(--deep);
 }
-.bones { position: absolute; top: 18px; right: 20px; display: grid; gap: 8px; justify-items: end; }
+.corner { position: absolute; top: 18px; right: 20px; display: grid; gap: 28px; justify-items: end; }
+.bones { display: grid; gap: 8px; justify-items: end; }
 .bones li {
   display: grid; padding: 7px 14px; background: var(--cream); border: 3px solid var(--red); border-radius: 10px;
   font-size: 13px; animation: pop .35s cubic-bezier(.3, 1.8, .5, 1);
@@ -93,7 +94,7 @@ body[data-device=gamepad] .for-keyboard, body:not([data-device=gamepad]) .for-ga
 .duel-time i { display: block; height: 100%; background: #7a4a96; }
 .hud.duelling .duel { display: block; animation: rise .2s ease-out; }
 @keyframes rise { from { transform: translate(-50%, 30px); } }
-.hud.duelling :is(.dash, .tasks, .teeth, .distance, .keys, .offer, .alert) { visibility: hidden; }
+.hud.duelling :is(.dash, .tasks, .teeth, .distance, .keys, .offer, .alert, .minimap) { visibility: hidden; }
 .inheritance { display: none; margin-top: 6px; font-weight: 800; font-size: 15px; color: var(--cream); -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
 .hud.day .inheritance { display: block; }
 .inheritance.robbing { color: #ff9d86; }
@@ -101,6 +102,44 @@ body[data-device=gamepad] .for-keyboard, body:not([data-device=gamepad]) .for-ga
 .alert.show { display: block; }
 .version { font-size: 13px; opacity: .7; }
 .keys .version { margin-left: 10px; }
+
+/* Plano: pequeño en la esquina y entero al abrirlo. Los trazos van en metros. */
+.minimap { position: relative; width: min(230px, 25vw); padding: 3px; background: var(--deep); border: 3px solid var(--cream); border-radius: 12px; box-shadow: 0 3px 0 var(--deep); }
+.hud.on .minimap { pointer-events: auto; cursor: pointer; }
+.minimap .keycap { position: absolute; right: -8px; bottom: -22px; font-size: 13px; }
+.plan { display: block; width: 100%; border-radius: 7px; }
+.plan .floor { fill: #efe6cb; stroke: var(--green); stroke-width: .28; }
+.plan .room { fill: #e3c08d; }
+.plan .bath { fill: #cfe6ee; }
+.plan .door { stroke: #efe6cb; stroke-width: .34; }
+.plan .carpet { fill: #c4513f; opacity: .55; }
+.plan .wet { fill: #6fb2d6; opacity: .6; }
+.plan .furniture { fill: #9a6a3f; opacity: .75; }
+.plan text { font: 800 .8px var(--body); text-anchor: middle; fill: #fff; }
+.plan .zone { font: 400 .78px var(--display); fill: var(--cream); }
+.plan .inside { fill: var(--deep); opacity: .75; }
+.plan .me { fill: var(--red); stroke: #fff; stroke-width: .2; stroke-linejoin: round; paint-order: stroke; }
+.plan .mark { stroke: var(--deep); stroke-width: .16; }
+.plan .mark text { stroke: none; }
+:is(.mark, .legend li) { --mark: var(--mustard); }
+:is(.mark, .legend li)[data-id=teeth] { --mark: #fff; }
+:is(.mark, .legend li)[data-id=toilet] { --mark: #6db4e8; }
+:is(.mark, .legend li)[data-id=bed] { --mark: #8fce5a; }
+:is(.mark, .legend li)[data-id=nurse] { --mark: #1f8a7d; }
+:is(.mark, .legend li)[data-id=virtudes] { --mark: #7a4a96; }
+:is(.mark, .legend li)[data-id=borja] { --mark: #c2571f; }
+.legend li.me { --mark: var(--red); }
+.plan .mark :is(circle, path) { fill: var(--mark); }
+.plan .mark circle.dot { fill: var(--deep); stroke: none; }
+.bigmap { position: absolute; inset: 0; display: none; place-items: center; background: #16352dc0; pointer-events: auto; cursor: pointer; z-index: 3; }
+.bigmap.show { display: grid; }
+.sheet { width: min(1180px, 95vw); padding: 18px 22px; background: var(--cream); border: 5px solid var(--green); border-radius: 18px; animation: pop .25s cubic-bezier(.3, 1.4, .5, 1); }
+.sheet h2 { margin-bottom: 10px; font: 400 28px/1.1 var(--display); color: var(--green); }
+.sheet .plan { background: var(--deep); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0; font-size: 15px; }
+.legend li { display: flex; gap: 7px; align-items: center; }
+.legend i { width: 20px; height: 20px; border: 2px solid var(--deep); border-radius: 50%; background: var(--mark); color: #fff; font: 800 12px/16px var(--body); text-align: center; }
+.close-map { display: flex; gap: 10px; align-items: center; }
 
 /* Remedios habla en su verde, para distinguirla de un vistazo. */
 .speech.nurse, .speech.nurse::after { background: #d9f4ee; }
@@ -190,4 +229,7 @@ h1 { font: 400 clamp(54px, 11vw, 128px)/1 var(--display); color: var(--mustard);
   .stats { margin: 8px 0; }
   .stats li { padding: 1px 0; }
   .again { font-size: 16px; }
+  .sheet { padding: 10px 14px; }
+  .sheet h2 { font-size: 20px; margin-bottom: 6px; }
+  .legend { margin: 7px 0; font-size: 13px; gap: 3px 14px; }
 }
