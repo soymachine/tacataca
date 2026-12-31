@@ -1,5 +1,5 @@
 import type { GameState } from '../core/player';
-import { el } from './dom';
+import { el, keycap } from './dom';
 import { t } from './i18n';
 
 export class Screens {
@@ -13,11 +13,11 @@ export class Screens {
   }
 
   ready(): void {
-    const row = (key: string, text: string): HTMLElement => el('li', '', el('kbd', '', key), el('span', '', text));
+    const row = (key: string, pad: string, text: string): HTMLElement => el('li', '', keycap(key, pad), el('span', '', text));
     this.title.replaceChildren(
       el('h1', '', t('title')),
       el('p', 'tagline', t('tagline')),
-      el('ul', 'how', row(t('keyMove'), t('howMove')), row(t('keyRush'), t('howRush')), row(t('keyTap'), t('howTap')), row(t('keySave'), t('howSave'))),
+      el('ul', 'how', row(t('keyMove'), t('padMove'), t('howMove')), row(t('keyRush'), t('padRush'), t('howRush')), row(t('keyTap'), t('padTap'), t('howTap')), row(t('keySave'), t('keySave'), t('howSave'))),
       el('p', 'start', t('start')),
     );
   }
@@ -43,7 +43,7 @@ export class Screens {
           stat(t('result.bones'), String(s.stats.falls)),
           stat(t('result.saves'), String(s.stats.saves)),
           stat(t('result.streak'), String(s.stats.bestStreak))),
-        el('p', 'again', el('kbd', '', 'R'), t('result.again'))),
+        el('p', 'again', keycap(t('keyRestart'), t('padRestart')), t('result.again'))),
     );
     this.result.classList.add('show');
   }

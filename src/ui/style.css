@@ -19,6 +19,10 @@ kbd {
 }
 .label { display: inline-block; padding: 1px 9px; font-size: 12px; font-weight: 800; color: var(--cream); background: var(--deep); border-radius: 8px; }
 
+body[data-device=gamepad] .for-keyboard, body:not([data-device=gamepad]) .for-gamepad { display: none; }
+.muted { position: absolute; top: 78px; left: 50%; transform: translateX(-50%); display: none; padding: 7px 16px; color: var(--cream); background: var(--red); border: 3px solid var(--cream); border-radius: 10px; }
+.muted.show { display: block; }
+
 .hud { position: fixed; inset: 0; pointer-events: none; overflow: hidden; visibility: hidden; }
 .hud.on { visibility: visible; }
 .hud.ended :is(.dash, .distance) { visibility: hidden; }
@@ -89,6 +93,7 @@ kbd {
 h1 { font: 400 clamp(54px, 11vw, 128px)/1 var(--display); color: var(--mustard); letter-spacing: -.02em; text-shadow: 0 .06em 0 var(--red); transform: rotate(-2deg); }
 .tagline { font-size: clamp(18px, 2.2vw, 26px); }
 .how { display: grid; gap: 10px; margin: 14px 0; text-align: left; }
+.how .keycap { display: grid; }
 .how li { display: grid; grid-template-columns: 108px 1fr; gap: 16px; align-items: center; font-size: 17px; }
 .start { font: 400 clamp(18px, 2.2vw, 24px) var(--display); animation: breathe 1.2s ease-in-out infinite alternate; }
 @keyframes breathe { to { opacity: .55; } }

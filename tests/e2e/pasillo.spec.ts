@@ -26,7 +26,7 @@ test('la prisa hace tropezar y empujar al revés salva', async ({ page }) => {
   await page.keyboard.down('ShiftLeft');
   await until(page, () => window.__tacataca.state.motion === 'stumble');
   await page.keyboard.up('KeyD');
-  const key = await page.locator('.rescue.show kbd').textContent();
+  const key = await page.locator('.rescue.show .for-keyboard').textContent();
   await page.keyboard.down(`Key${key}`);
   await until(page, () => window.__tacataca.state.motion === 'upright');
   expect(await page.evaluate(() => window.__tacataca.state.stats)).toMatchObject({ saves: 1, falls: 0 });

@@ -1,0 +1,6 @@
+{
+  "deadzone": 0.22,
+  "triggerThreshold": 0.3,
+  "pollMs": 4,
+  "buttons": { "tap": 0, "rush": 7, "panel": 8, "restart": 9, "up": 12, "down": 13, "left": 14, "right": 15 }
+}

@@ -1,4 +1,5 @@
 import type { PlayerInput } from '../core/types';
+import { GamepadInput } from './gamepad';
 
 const KEYS: Record<string, 'up' | 'down' | 'left' | 'right' | 'rush'> = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
@@ -15,9 +16,12 @@ export interface Actions {
 
 export class Input {
   private readonly held = new Set<string>();
+  private readonly gamepad: GamepadInput;
 
   constructor(actions: Actions) {
+    this.gamepad = new GamepadInput(actions, () => showKeysFor('gamepad'));
     window.addEventListener('keydown', (e) => {
+      showKeysFor('keyboard');
       if (e.code === 'F1') {
         e.preventDefault();
         if (!e.repeat) actions.togglePanel();
@@ -43,6 +47,12 @@ export class Input {
       x *= Math.SQRT1_2;
       z *= Math.SQRT1_2;
     }
-    return { move: { x, z }, rush: on('rush') === 1 };
+    const pad = this.gamepad.read();
+    return { move: x || z ? { x, z } : pad.move, rush: on('rush') === 1 || pad.rush };
   }
+}
+
+/** Los carteles enseñan los controles de lo último que se ha tocado. */
+function showKeysFor(device: 'keyboard' | 'gamepad'): void {
+  if (document.body.dataset.device !== device) document.body.dataset.device = device;
 }

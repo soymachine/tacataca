@@ -1,7 +1,7 @@
 import { hasWalker, isTurbo, type GameState } from '../core/player';
 import type { BoneId } from '../core/types';
 import type { Tuning } from '../core/tuning';
-import { el } from './dom';
+import { el, keycap } from './dom';
 import { t } from './i18n';
 
 export interface ScreenPoint {
@@ -19,13 +19,16 @@ export class Hud {
   private readonly pips = el('div', 'pips');
   private readonly rhythm = el('div', 'rhythm', this.pips, el('span', 'label', t('streak')));
   private readonly arrow = el('div', 'arrow');
-  private readonly rescueKey = el('kbd');
-  private readonly rescue = el('div', 'rescue', this.arrow, el('div', 'rescue-label', this.rescueKey, el('span', '', t('push'))));
+  private readonly rescueKeys = keycap('', t('padStick'));
+  private readonly rescueKey = this.rescueKeys.firstElementChild as HTMLElement;
+  private readonly muted = el('div', 'muted', t('soundBlocked'));
+  private readonly rescue = el('div', 'rescue', this.arrow, el('div', 'rescue-label', this.rescueKeys, el('span', '', t('push'))));
   private readonly speech = el('div', 'speech');
   private readonly turboBanner = el('div', 'turbo-banner', t('turbo'));
   private readonly root = el(
     'div', 'hud', this.bladder, this.distance, this.bones,
-    el('div', 'dash', this.level, this.rhythm), this.rescue, this.speech, this.turboBanner, el('div', 'keys', t('hintKeys')),
+    el('div', 'dash', this.level, this.rhythm), this.rescue, this.speech, this.turboBanner, this.muted,
+    el('div', 'keys', el('span', 'for-keyboard', t('hintKeys')), el('span', 'for-gamepad', t('hintPad'))),
   );
   private speechUntil = 0;
   private shownBones = '';
@@ -91,6 +94,11 @@ export class Hud {
   placeSpeech(at: ScreenPoint): void {
     this.speech.style.left = `${at.x}px`;
     this.speech.style.top = `${at.y}px`;
+  }
+
+  /** Algunos navegadores no dejan sonar hasta que hay tecla o clic; el mando no cuenta. */
+  setSoundBlocked(blocked: boolean): void {
+    this.muted.classList.toggle('show', blocked);
   }
 
   show(): void {

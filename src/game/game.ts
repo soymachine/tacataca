@@ -165,6 +165,7 @@ export class Game {
     const beat = this.beatNow(performance.now());
     const input = this.input.read();
     if (this.audio) {
+      this.hud.setSoundBlocked(this.audio.blocked && this.state.time > 1);
       this.audio.clock.setBpm(this.tuning.bpm);
       this.accumulator += dt;
       while (this.accumulator >= STEP) {

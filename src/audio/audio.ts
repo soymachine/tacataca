@@ -50,7 +50,13 @@ export class GameAudio {
     if (this.ctx.state !== 'running' && !document.hidden) void this.ctx.resume();
   }
 
+  get blocked(): boolean {
+    return this.ctx.state !== 'running';
+  }
+
   play(name: SfxName, { gain = 1, rate = 1, delay = 0 } = {}): void {
+    // Con el audio parado se acumularían y sonarían todos de golpe al volver.
+    if (this.blocked) return;
     const src = this.ctx.createBufferSource();
     const amp = this.ctx.createGain();
     src.buffer = this.bank[name];
