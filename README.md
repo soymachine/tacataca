@@ -1,0 +1,21 @@
+# Tacataca
+
+Llegar al baño nunca fue tan épico. Prototipo de la fase 1: un pasillo, un andador y una vejiga.
+
+```bash
+npm install
+npm run dev
+```
+
+| Tecla | Acción |
+| --- | --- |
+| WASD o flechas | Caminar |
+| Shift | Darse prisa (gasta equilibrio) |
+| Espacio | Golpe de andador: cuatro a ritmo activan el modo tacataca |
+| Dirección contraria | Salvarse de un tropiezo |
+| R | Reiniciar |
+| F1 | Panel de ajustes |
+
+`npm run build` genera `dist/`, listo para itch.io (ZIP), Cloudflare Pages o GitHub Pages. Para los tests e2e en local, la primera vez: `npx playwright install chromium`.
+
+Diseño en [docs/plan.md](docs/plan.md), normas de trabajo en [CLAUDE.md](CLAUDE.md).

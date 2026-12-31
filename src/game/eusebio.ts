@@ -29,6 +29,8 @@ export interface PoseInput {
   sinceTap: number;
   sinceRecover: number;
   time: number;
+  /** 0 de pie, 1 sentado en el trono. */
+  seated: number;
 }
 
 export class Eusebio {
@@ -120,7 +122,7 @@ export class Eusebio {
     view.scale.lerp(new THREE.Vector3(1, 1, 1), weight);
   }
 
-  private pose({ state: s, rushing, speed, beat, sinceTap, sinceRecover, time }: PoseInput): void {
+  private pose({ state: s, rushing, speed, beat, sinceTap, sinceRecover, time, seated }: PoseInput): void {
     const { torso, head, armL, armR, legL, legR } = this.nodes;
     const turbo = isTurbo(s);
     const moving = Math.min(1, speed / 0.6);
@@ -162,6 +164,7 @@ export class Eusebio {
 
     if (s.motion === 'stumble') this.poseStumble(s, time);
     if (s.phase === 'accident') this.poseAccident(time);
+    if (seated > 0) this.poseSeated(seated, time);
 
     this.root.updateMatrixWorld(true);
     const windmill = s.motion === 'stumble';
@@ -178,7 +181,7 @@ export class Eusebio {
       }
     }
 
-    const wide = windmill || s.motion === 'fallen' ? 1 : 0;
+    const wide = windmill || s.motion === 'fallen' ? 1 : seated * 0.7;
     this.mouth.scale.set(1, 0.35 + wide * 1.3 + (rushing || turbo ? 0.45 : 0) + urge * 0.3 * Math.abs(Math.sin(time * 9)), 1 + wide * 0.1);
     for (const pupil of this.pupils) pupil.position.y = 0.33 + (windmill ? 0.02 * Math.sin(time * 40) : 0);
   }
@@ -207,6 +210,18 @@ export class Eusebio {
     head.rotation.set(0, 0, -0.35);
     legL.rotation.set(-0.3, 0, 0);
     legR.rotation.set(0.3, 0, 0);
+  }
+
+  private poseSeated(amount: number, time: number): void {
+    const { torso, head, legL, legR } = this.nodes;
+    const sigh = Math.sin(time * 1.6);
+    torso.position.y = HIP_Y - 0.02 * amount;
+    torso.rotation.set(0.04 * sigh, 0, 0.05 * amount);
+    head.rotation.set(0.08 * sigh, 0, 0.22 * amount);
+    // Las piernas no le llegan al suelo.
+    legL.rotation.set(-0.12, 0, amount * (1.15 + 0.12 * Math.sin(time * 5)));
+    legR.rotation.set(0.12, 0, amount * (1.15 - 0.12 * Math.sin(time * 5)));
+    this.walkerNode.position.x = WALKER_AHEAD + 0.18 * amount;
   }
 
   private reachGrip(arm: THREE.Object3D, side: number): void {

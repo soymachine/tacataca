@@ -10,17 +10,22 @@ import { loadTuning, TuningPanel } from '../ui/panel';
 import type { Screens } from '../ui/screens';
 import { Effects } from './effects';
 import { Eusebio } from './eusebio';
-import { buildHallway, DOOR_OPEN } from './hallway';
+import { buildHallway } from './hallway';
 import { Input } from './input';
 import { Physics } from './physics';
 
 const STEP = 1 / 60;
 const MAX_FRAME = 0.1;
-/** Ángulo fijo de cámara: alta, en tres cuartos, mirando hacia el baño. */
-const CAMERA_DIR = new THREE.Vector3(-0.5, 0.86, 0.95).normalize();
-const CAMERA_FAR = 14.5;
+/** Ángulo fijo de cámara: alta, en tres cuartos y por delante, para verle la cara. */
+const CAMERA_DIR = new THREE.Vector3(0.48, 0.8, 0.95).normalize();
+const CAMERA_RIGHT = new THREE.Vector3(0, 1, 0).cross(CAMERA_DIR).normalize();
+const CAMERA_FAR = 13;
 const CAMERA_NEAR = 8;
 const LOOK_AHEAD = 2.4;
+/** Al terminar, la escena se aparta para dejar sitio a la tarjeta de resultado. */
+const RESULT_SHIFT = 1.7;
+/** Segundos que tarda en llegar de la puerta al trono. */
+const WALK_IN = 1;
 
 interface Transform {
   p: THREE.Vector3;
@@ -41,7 +46,6 @@ export class Game {
   private readonly input: Input;
 
   private audio: GameAudio | null = null;
-  private starting = false;
   private seed: number;
   private state: GameState;
   private physics: Physics;
@@ -77,9 +81,9 @@ export class Game {
       tap: (at) => this.tap(at),
       restart: () => this.restart(),
       togglePanel: () => this.panel.toggle(),
-      anyKey: () => void this.begin(),
+      anyKey: () => this.begin(),
     });
-    window.addEventListener('pointerdown', () => void this.begin());
+    window.addEventListener('pointerdown', () => this.begin());
     this.restart(false);
     if (params.has('debug')) this.exposeDebug();
     this.renderer.setAnimationLoop((now) => this.frame(now));
@@ -109,11 +113,14 @@ export class Game {
     resize();
   }
 
-  private async begin(): Promise<void> {
-    if (this.audio || this.starting) return;
-    this.starting = true;
-    this.audio = await GameAudio.start(this.tuning.bpm);
+  private begin(): void {
+    if (this.audio) {
+      this.audio.wake();
+      return;
+    }
+    this.audio = GameAudio.start(this.tuning.bpm);
     this.screens.hideTitle();
+    this.hud.show();
     this.restart(false);
   }
 
@@ -130,8 +137,7 @@ export class Game {
     this.resultShown = false;
     this.accumulator = 0;
     this.effects.reset();
-    this.hallway.door.rotation.y = DOOR_OPEN;
-    this.eusebio.view.visible = true;
+    for (const door of this.hallway.doors) door.rotation.y = 0;
     this.focus.set(level.start.x + LOOK_AHEAD, 0.6, 0);
     this.cameraDistance = CAMERA_FAR;
     this.screens.hideResult();
@@ -205,7 +211,6 @@ export class Game {
           break;
         case 'stumble':
           audio?.play('quejido2', { rate: 1.15 });
-          this.say('say.stumble');
           break;
         case 'recovered':
           this.lastRecover = this.time;
@@ -237,7 +242,7 @@ export class Game {
           break;
         case 'end':
           this.endedAt = this.time;
-          if (e.phase === 'won') audio?.play('cisterna', { delay: 1.1 });
+          if (e.phase === 'won') audio?.play('cisterna', { delay: 1.5 });
           if (e.phase === 'accident') {
             audio?.play('charco');
             audio?.play('quejido3', { delay: 0.5 });
@@ -284,15 +289,17 @@ export class Game {
     let x = THREE.MathUtils.lerp(this.previous.x, now.x, alpha);
     let z = THREE.MathUtils.lerp(this.previous.z, now.z, alpha);
     const sinceEnd = this.time - this.endedAt;
+    let seated = 0;
     if (s.phase === 'won') {
-      // Entra, cierra y no se hable más.
-      const u = Math.min(1, sinceEnd / 0.7);
-      x += u * 1.4;
-      z *= 1 - u;
-      s.gait += dt * 3;
-      s.heading = 0;
-      this.hallway.door.rotation.y = DOOR_OPEN * (1 - THREE.MathUtils.smoothstep(sinceEnd, 0.55, 0.85));
-      this.eusebio.view.visible = sinceEnd < 0.85;
+      // Cruza las puertas de saloon, se gira y se sienta en su trono.
+      const u = THREE.MathUtils.smoothstep(sinceEnd, 0, WALK_IN);
+      x = THREE.MathUtils.lerp(x, this.hallway.toilet.x, u);
+      z = THREE.MathUtils.lerp(z, this.hallway.toilet.z, u);
+      if (u < 1) s.gait += dt * 3.5;
+      s.heading = (Math.PI / 2) * THREE.MathUtils.smoothstep(sinceEnd, WALK_IN * 0.7, WALK_IN + 0.15);
+      seated = THREE.MathUtils.smoothstep(sinceEnd, WALK_IN, WALK_IN + 0.3);
+      const swing = 1.9 * Math.exp(-1.4 * sinceEnd) * Math.sin(5 * sinceEnd);
+      this.hallway.doors.forEach((door, i) => (door.rotation.y = i ? -swing : swing));
     }
 
     this.physics.props.forEach(({ body }, i) => {
@@ -308,11 +315,12 @@ export class Game {
     this.eusebio.update(x, z, {
       state: s,
       rushing: isRushing(s, input),
-      speed: s.phase === 'won' ? 1.5 : Math.hypot(s.vel.x, s.vel.z),
+      speed: s.phase === 'won' ? (seated > 0 ? 0 : 1.5) : Math.hypot(s.vel.x, s.vel.z),
       beat: beat - Math.floor(beat),
       sinceTap: this.time - this.lastTap,
       sinceRecover: this.time - this.lastRecover,
       time: this.time,
+      seated,
     }, weight, (name) => this.ragdollTransform(name));
     this.effects.update(dt, x, z, beat, s.phase === 'playing' && s.motion === 'upright' && hasWalker(s) && this.audio !== null, isTurbo(s));
 
@@ -329,15 +337,16 @@ export class Game {
 
   private moveCamera(x: number, z: number, dt: number): void {
     const s = this.state;
-    const close = s.motion === 'fallen' || s.phase === 'accident' || s.phase === 'won';
+    const close = s.motion === 'fallen' || s.phase !== 'playing';
     const ease = 1 - Math.exp(-dt * (close ? 4 : 3.2));
-    this.focus.x += (x + (close ? 0 : LOOK_AHEAD) - this.focus.x) * ease;
-    this.focus.z += (z * 0.35 - this.focus.z) * ease;
+    const shift = s.phase === 'playing' ? 0 : RESULT_SHIFT;
+    this.focus.x += (x + (close ? 0 : LOOK_AHEAD) - CAMERA_RIGHT.x * shift - this.focus.x) * ease;
+    this.focus.z += (z * (shift ? 1 : 0.35) - CAMERA_RIGHT.z * shift - this.focus.z) * ease;
     this.cameraDistance += ((close ? CAMERA_NEAR : CAMERA_FAR) - this.cameraDistance) * ease;
     this.camera.position.copy(this.focus).addScaledVector(CAMERA_DIR, this.cameraDistance);
     this.camera.lookAt(this.focus);
     this.sun.target.position.set(this.focus.x, 0, 0);
-    this.sun.position.set(this.focus.x - 5, 13, 6);
+    this.sun.position.set(this.focus.x + 4, 13, 7);
   }
 
   private drawHud(x: number, at: Vec2, sinceEnd: number): void {
@@ -345,6 +354,7 @@ export class Game {
     this.hud.update(s, this.tuning, level.bathroom.x - x, this.time);
     this.hud.placeSpeech(this.project(this.eusebio.headPosition(new THREE.Vector3())));
     if (s.motion === 'stumble' && s.phase === 'playing') {
+      this.hud.hush();
       const push = { x: -s.fallDir.x, z: -s.fallDir.z };
       const from = this.project(new THREE.Vector3(at.x, 0.6, at.z));
       const to = this.project(new THREE.Vector3(at.x + push.x, 0.6, at.z + push.z));
@@ -353,7 +363,7 @@ export class Game {
     } else {
       this.hud.hideRescue();
     }
-    const delay = s.phase === 'won' ? 1.3 : 1.6;
+    const delay = s.phase === 'won' ? 2 : 1.7;
     if (s.phase !== 'playing' && !this.resultShown && sinceEnd > delay) {
       this.resultShown = true;
       this.screens.showResult(s);

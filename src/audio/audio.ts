@@ -36,13 +36,18 @@ export class GameAudio {
   }
 
   /** Hay que llamarlo desde una pulsación: el navegador no deja sonar antes. */
-  static async start(bpm: number): Promise<GameAudio> {
+  static start(bpm: number): GameAudio {
     const ctx = new AudioContext({ latencyHint: 'interactive' });
-    await ctx.resume();
     const audio = new GameAudio(ctx, bpm);
+    audio.wake();
     void audio.loadFiles();
     document.addEventListener('visibilitychange', () => void (document.hidden ? ctx.suspend() : ctx.resume()));
     return audio;
+  }
+
+  /** Reintenta en cada tecla por si el navegador no aceptó la primera. */
+  wake(): void {
+    if (this.ctx.state !== 'running' && !document.hidden) void this.ctx.resume();
   }
 
   play(name: SfxName, { gain = 1, rate = 1, delay = 0 } = {}): void {

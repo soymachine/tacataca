@@ -6,7 +6,7 @@ Comedia de supervivencia en 3D para navegador. Diseño completo: `docs/plan.md`.
 ## Comandos
 
 - `npm run dev` · servidor con recarga
-- `npm test` · reglas de `core/` y simulación de partidas (Vitest)
+- `npm test` · reglas de `core/` y partidas completas simuladas con física, sin gráficos (Vitest)
 - `npm run test:e2e` · compila y juega en un navegador (Playwright)
 - `npm run build` · tipos + `dist/` estático
 - `npm run assets:sfx` · muestra lista y coste; solo genera con `-- --yes`

@@ -10,12 +10,11 @@ const CREAM = 0xf4e9cd;
 
 export interface Hallway {
   group: THREE.Group;
-  /** Puerta del baño: rotation.y = 0 cerrada. */
-  door: THREE.Object3D;
+  /** Hojas batientes del baño, estilo saloon; rotation.y = 0 cerradas. */
+  doors: THREE.Object3D[];
+  toilet: { x: number; z: number };
   props: THREE.Object3D[];
 }
-
-export const DOOR_OPEN = 1.9;
 
 export function buildHallway(level: Level): Hallway {
   const group = new THREE.Group();
@@ -57,13 +56,14 @@ export function buildHallway(level: Level): Hallway {
 
   for (const s of level.surfaces) group.add(s.type === 'carpet' ? carpet(s) : puddle(s));
 
-  const door = buildBathroom(group, level);
+  const toilet = { x: L + 1.75, z: -W + 0.95 };
+  const doors = buildBathroom(group, level, toilet);
   const props = level.props.map((p) => {
     const o = buildProp(p.type, level.propTypes[p.type].size);
     group.add(o);
     return o;
   });
-  return { group, door, props };
+  return { group, doors, toilet, props };
 }
 
 function carpet(s: { x0: number; x1: number; z0: number; z1: number }): THREE.Object3D {
@@ -195,31 +195,31 @@ function signPlane(text: string, w: number, h: number, bg: string, fg: string): 
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
 }
 
-/** El baño, tratado como lo que es: el paraíso. Devuelve la bisagra de la puerta. */
-function buildBathroom(group: THREE.Group, level: Level): THREE.Object3D {
+/** El baño, tratado como lo que es: el paraíso. Devuelve las bisagras. */
+function buildBathroom(group: THREE.Group, level: Level, toilet: { x: number; z: number }): THREE.Object3D[] {
   const L = level.length;
   const W = level.halfWidth;
   const D = level.bathroom.halfWidth;
   const wall = clay(CREAM);
   const jamb = W - D;
   for (const s of [-1, 1]) {
-    // La hoja cercana a la cámara se recorta para que se vea la entrada.
-    const h = s > 0 ? 0.9 : WALL_HEIGHT;
+    // La cámara mira desde el baño hacia el pasillo: esta pared se recorta entera.
+    const h = 0.5;
     const side = box(0.2, h, jamb, wall);
     side.position.set(L + 0.1, h / 2, s * (D + jamb / 2));
-    const post = box(0.26, s > 0 ? 2.25 : WALL_HEIGHT, 0.12, clay(0x2f6b57));
-    post.position.set(L + 0.1, (s > 0 ? 2.25 : WALL_HEIGHT) / 2, s * (D + 0.06));
+    const post = box(0.26, 2.3, 0.14, clay(0x2f6b57));
+    post.position.set(L + 0.1, 1.15, s * (D + 0.06));
     group.add(side, post);
   }
-  const lintel = box(0.26, 0.5, D * 2 + 0.24, clay(0x2f6b57));
+  const lintel = box(0.2, 0.5, D * 2 + 0.24, clay(0x2f6b57));
   lintel.position.set(L + 0.1, 2.45, 0);
   const sign = signPlane(t('bathroomSign'), 1.7, 0.42, '#2f6b57', '#ffe9a8');
-  sign.rotation.y = -Math.PI / 2;
-  sign.position.set(L - 0.04, 2.45, 0);
+  sign.rotation.y = Math.PI / 2;
+  sign.position.set(L + 0.21, 2.45, 0);
   group.add(lintel, sign);
 
-  const back = box(0.2, WALL_HEIGHT, W * 2, clay(0xbfe0e6));
-  back.position.set(L + 3, WALL_HEIGHT / 2, 0);
+  const back = box(0.2, 0.14, W * 2 + 0.4, clay(0x5f927a));
+  back.position.set(L + 3.1, 0.07, 0);
   const inside = new THREE.Mesh(new THREE.PlaneGeometry(2.9, W * 2), new THREE.MeshStandardMaterial({ color: 0xcfeaf0, roughness: 0.4 }));
   inside.rotation.x = -Math.PI / 2;
   inside.position.set(L + 1.55, 0.01, 0);
@@ -227,26 +227,31 @@ function buildBathroom(group: THREE.Group, level: Level): THREE.Object3D {
 
   const porcelain = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
   const bowl = mesh(new THREE.CylinderGeometry(0.34, 0.22, 0.45, 24), porcelain);
-  bowl.position.set(L + 2.1, 0.23, 0);
+  bowl.position.set(toilet.x, 0.23, toilet.z);
   const seat = mesh(new THREE.TorusGeometry(0.28, 0.07, 10, 28), porcelain);
   seat.rotation.x = Math.PI / 2;
-  seat.position.set(L + 2.1, 0.47, 0);
-  const tank = mesh(new RoundedBoxGeometry(0.28, 0.6, 0.75, 3, 0.06), porcelain);
-  tank.position.set(L + 2.6, 0.8, 0);
+  seat.position.set(toilet.x, 0.47, toilet.z);
+  const tank = mesh(new RoundedBoxGeometry(0.75, 0.6, 0.28, 3, 0.06), porcelain);
+  tank.position.set(toilet.x, 0.8, toilet.z - 0.5);
   const glow = new THREE.PointLight(0xffe08a, 14, 7, 1.6);
   glow.position.set(L + 1.2, 2, 0);
   group.add(bowl, seat, tank, glow);
 
-  const hinge = new THREE.Object3D();
-  hinge.position.set(L + 0.1, 0, -D);
-  const leaf = box(0.09, 2.18, D * 2, clay(0xe9a82f));
-  leaf.position.set(0, 1.09, D);
-  const knob = ball(0.07, clay(0xfff3c4));
-  knob.position.set(-0.1, 1.05, D * 1.75);
-  hinge.add(leaf, knob);
-  hinge.rotation.y = DOOR_OPEN;
-  group.add(hinge);
-  return hinge;
+  return [-1, 1].map((side) => {
+    const hinge = new THREE.Object3D();
+    hinge.position.set(L + 0.1, 0, side * D);
+    const wood = clay(0xe9a82f);
+    const leaf = mesh(new RoundedBoxGeometry(0.08, 0.85, D - 0.04, 2, 0.03), wood);
+    leaf.position.set(0, 0.95, (-side * D) / 2);
+    hinge.add(leaf);
+    for (const y of [0.72, 0.88, 1.04, 1.2]) {
+      const slat = box(0.11, 0.05, D * 0.72, clay(0xc98718));
+      slat.position.set(0, y, (-side * D) / 2);
+      hinge.add(slat);
+    }
+    group.add(hinge);
+    return hinge;
+  });
 }
 
 /** Cada objeto se construye centrado en su caja de colisión. */

@@ -52,6 +52,7 @@ export class Hud {
     this.rhythm.classList.toggle('turbo', isTurbo(s));
     this.rhythm.classList.toggle('off', !hasWalker(s));
     this.turboBanner.classList.toggle('show', isTurbo(s));
+    this.root.classList.toggle('ended', s.phase !== 'playing');
 
     const bones = s.bones.join();
     if (bones !== this.shownBones) {
@@ -82,9 +83,18 @@ export class Hud {
     this.speechUntil = time + seconds;
   }
 
+  /** En pleno tropiezo la flecha manda: fuera bocadillos. */
+  hush(): void {
+    this.speechUntil = 0;
+  }
+
   placeSpeech(at: ScreenPoint): void {
     this.speech.style.left = `${at.x}px`;
     this.speech.style.top = `${at.y}px`;
+  }
+
+  show(): void {
+    this.root.classList.add('on');
   }
 
   reset(): void {

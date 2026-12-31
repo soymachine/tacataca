@@ -1,0 +1,13 @@
+{
+  "model": "elevenlabs/sound-effects/v3",
+  "pricePerSecondUSD": 0.002,
+  "items": [
+    { "id": "golpe", "seconds": 0.5, "format": "wav", "trim": true, "prompt": "Single sharp metallic thump of an aluminium walking frame with rubber tips hitting a tiled floor, dry, close, immediate attack, no reverb, cartoon comedy" },
+    { "id": "crujido", "seconds": 0.8, "format": "mp3", "trim": true, "prompt": "Comedic cartoon bone crack, quick dry crunchy snap like breaking celery, exaggerated, no voice, no gore" },
+    { "id": "caida", "seconds": 1.2, "format": "mp3", "trim": true, "prompt": "Cartoon body fall, soft heavy thud on a tiled floor followed by a small metallic clatter, comedic, dry" },
+    { "id": "cisterna", "seconds": 4, "format": "mp3", "trim": true, "prompt": "Old toilet cistern flush, triumphant gurgling swirl of water, close and clean, small tiled bathroom" },
+    { "id": "quejido1", "seconds": 1, "format": "mp3", "trim": true, "prompt": "Short comedic grumpy groan of an elderly man after falling, wordless, 'ooough', cartoon, dry" },
+    { "id": "quejido2", "seconds": 0.8, "format": "mp3", "trim": true, "prompt": "Short startled yelp of an elderly man losing his balance, wordless rising 'uy-uy', cartoon comedy, dry" },
+    { "id": "quejido3", "seconds": 1.5, "format": "mp3", "trim": true, "prompt": "Long resigned sigh and grumble of a stubborn elderly man, wordless, comedic, dry" }
+  ]
+}

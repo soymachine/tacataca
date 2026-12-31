@@ -7,14 +7,16 @@ const systemChromium = '/opt/pw-browsers/chromium';
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 120_000,
-  workers: 1,
+  workers: 2,
+  fullyParallel: true,
   use: {
-    baseURL: 'http://localhost:4173',
+    // Bajo una subcarpeta, como en GitHub Pages: así se cazan las rutas absolutas.
+    baseURL: 'http://localhost:4173/tacataca/',
     viewport: { width: 960, height: 540 },
     launchOptions: {
       ...(existsSync(systemChromium) ? { executablePath: systemChromium } : {}),
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
     },
   },
-  webServer: { command: 'npm run preview -- --port 4173 --strictPort', url: 'http://localhost:4173', reuseExistingServer: false },
+  webServer: { command: 'npm run preview -- --port 4173 --strictPort --base /tacataca/', url: 'http://localhost:4173/tacataca/', reuseExistingServer: false },
 });

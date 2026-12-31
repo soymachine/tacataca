@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 const RING = 0.8;
+const TARGET_COLOR = 0x1d5c4a;
 
 interface Puff {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -14,8 +15,8 @@ export class Effects {
   readonly group = new THREE.Group();
   private readonly puffs: Puff[] = [];
   private nextPuff = 0;
-  private readonly target = ring(0xfff6dd, 0.55);
-  private readonly incoming = ring(0xffffff, 0.8);
+  private readonly target = ring(TARGET_COLOR, 0.7);
+  private readonly incoming = ring(TARGET_COLOR, 0.8);
   private readonly puddle = new THREE.Mesh(
     new THREE.CircleGeometry(0.85, 32),
     new THREE.MeshStandardMaterial({ color: 0xf2d84e, transparent: true, opacity: 0.8, roughness: 0.1 }),
@@ -91,7 +92,7 @@ export class Effects {
     this.incoming.scale.setScalar(1 + (1 - phase) * 0.95);
     this.incoming.material.opacity = 0.15 + phase * 0.75;
     this.target.scale.setScalar(1 + this.flash * 0.12);
-    this.target.material.color.set(turbo ? 0xffc02e : 0xfff6dd).lerp(this.flashColor, this.flash);
+    this.target.material.color.set(turbo ? 0xf08a00 : TARGET_COLOR).lerp(this.flashColor, this.flash);
     this.target.material.opacity = 0.6 + this.flash * 0.4;
 
     this.puddle.visible = this.puddleSize >= 0;
