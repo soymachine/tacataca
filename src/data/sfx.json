@@ -26,5 +26,20 @@
   "quejido3": {
     "file": "sfx/quejido3.mp3",
     "gain": 0.8
+  },
+  "paso": {
+    "file": "sfx/paso.wav"
+  },
+  "choque": {
+    "file": "sfx/choque.wav"
+  },
+  "fallo": {
+    "file": "sfx/fallo.wav"
+  },
+  "turbo": {
+    "file": "sfx/turbo.mp3"
+  },
+  "charco": {
+    "file": "sfx/charco.mp3"
   }
 }

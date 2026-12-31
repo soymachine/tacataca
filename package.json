@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit && tsc -p src/core",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
-    "assets:sfx": "node scripts/assets/generate-sfx.mjs"
+    "assets:sfx": "node scripts/assets/generate-sfx.mjs",
+    "assets:music": "node scripts/assets/generate-music.mjs",
+    "assets:music:cut": "node scripts/assets/cut-music.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

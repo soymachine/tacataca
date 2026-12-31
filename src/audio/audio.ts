@@ -1,6 +1,7 @@
 import sfxFiles from '../data/sfx.json';
 import { Rng } from '../core/rng';
 import { BeatClock } from './clock';
+import track from '../data/track.json';
 import { Music } from './music';
 import { synthBank, type SfxName } from './synth';
 
@@ -41,6 +42,7 @@ export class GameAudio {
     const audio = new GameAudio(ctx, bpm);
     audio.wake();
     void audio.loadFiles();
+    void audio.loadTrack();
     document.addEventListener('visibilitychange', () => void (document.hidden ? ctx.suspend() : ctx.resume()));
     return audio;
   }
@@ -66,14 +68,27 @@ export class GameAudio {
     src.start(delay > 0 ? this.ctx.currentTime + delay : 0);
   }
 
+  private async loadTrack(): Promise<void> {
+    try {
+      this.music.useTrack(await this.fetchAudio(track.file));
+    } catch (error) {
+      console.warn('Música no disponible, se usa la sintetizada', error);
+      this.music.useSynth();
+    }
+  }
+
+  private async fetchAudio(file: string): Promise<AudioBuffer> {
+    const res = await fetch(import.meta.env.BASE_URL + file);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return this.ctx.decodeAudioData(await res.arrayBuffer());
+  }
+
   /** Los archivos generados sustituyen a los provisionales; si uno falla, queda el provisional. */
   private async loadFiles(): Promise<void> {
     for (const [name, entry] of Object.entries(entries)) {
       if (!entry.file) continue;
       try {
-        const res = await fetch(import.meta.env.BASE_URL + entry.file);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        this.bank[name as SfxName] = await this.ctx.decodeAudioData(await res.arrayBuffer());
+        this.bank[name as SfxName] = await this.fetchAudio(entry.file);
       } catch (error) {
         console.warn(`Sonido "${name}" no disponible, se usa el provisional`, error);
       }

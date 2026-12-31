@@ -29,6 +29,10 @@ export class BeatClock {
     return this.originTime + ((beat - this.originBeat) * 60) / this.bpm;
   }
 
+  get tempo(): number {
+    return this.bpm;
+  }
+
   get secondsPerBeat(): number {
     return 60 / this.bpm;
   }

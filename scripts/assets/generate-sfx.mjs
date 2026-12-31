@@ -54,7 +54,7 @@ try {
     if (!res.ok) throw new Error(`Descarga de ${item.id}: HTTP ${res.status}`);
     const raw = join(tmp, `${item.id}.src`);
     writeFileSync(raw, Buffer.from(await res.arrayBuffer()));
-    const { trimmedMs } = processAudio(raw, join(root, 'public', fileOf(item)), item.trim);
+    const { trimmedMs } = processAudio(raw, join(root, 'public', fileOf(item)), item.trim, item.trimAt);
 
     // Se apunta uno a uno: si algo falla a mitad, lo ya pagado queda registrado.
     save(paths.manifest, [

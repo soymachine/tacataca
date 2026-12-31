@@ -1,0 +1,9 @@
+{
+  "model": "fal-ai/elevenlabs/music",
+  "pricePerMinuteUSD": 0.6,
+  "id": "pasodoble",
+  "seconds": 30,
+  "bpm": 104,
+  "cut": { "firstBeatSeconds": 0.035, "startBeat": 4, "beats": 32 },
+  "prompt": "Instrumental Spanish pasodoble at exactly 104 BPM, strict metronomic 2/4 march, constant tempo from the first beat to the last, no intro, no rubato, no fade out, no ending. Small comedic town brass band: tuba firmly on every beat, clarinets and accordion chords on the off-beats, snare drum, playful muted trumpet melody in A minor with Andalusian cadence. Dry, clear percussion, cheerful and slightly clumsy."
+}

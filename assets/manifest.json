@@ -68,5 +68,64 @@
     "date": "2026-12-31T11:34:47.743Z",
     "requestId": "01a2cbe1-88d5-7131-9724-8f8fb2a2bc12",
     "trimmedMs": 201
+  },
+  {
+    "id": "paso",
+    "file": "public/sfx/paso.wav",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Single soft shuffling footstep of a felt house slipper dragging on a tiled floor, dry, close, quiet, one step only",
+    "seconds": 0.5,
+    "date": "2026-12-31T11:53:14.482Z",
+    "requestId": "01a2cbf2-6bea-7a52-98d2-c597576e8318",
+    "trimmedMs": 182
+  },
+  {
+    "id": "choque",
+    "file": "public/sfx/choque.wav",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Aluminium walking frame bumping into furniture, single clumsy clunk with a short metal rattle, comedic, dry, immediate attack",
+    "seconds": 0.7,
+    "date": "2026-12-31T11:53:16.902Z",
+    "requestId": "01a2cbf2-76f2-7272-a459-51ed812e2450",
+    "trimmedMs": 0
+  },
+  {
+    "id": "fallo",
+    "file": "public/sfx/fallo.wav",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Short comedic failure sound, deflated low muted trumpet blip, one note, dry, immediate attack",
+    "seconds": 0.5,
+    "date": "2026-12-31T11:53:18.719Z",
+    "requestId": "01a2cbf2-7f7b-74b2-bc64-20e7ea5f6927",
+    "trimmedMs": 0
+  },
+  {
+    "id": "turbo",
+    "file": "public/sfx/turbo.mp3",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Short triumphant Spanish bullfight trumpet fanfare flourish, rising, comedic, energetic, one phrase",
+    "seconds": 1,
+    "date": "2026-12-31T11:53:20.455Z",
+    "requestId": "01a2cbf2-8697-7ac1-8c5e-e5d8f2a714d3",
+    "trimmedMs": 0
+  },
+  {
+    "id": "charco",
+    "file": "public/sfx/charco.mp3",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Comedic cartoon trickle of water onto a tiled floor ending in a few drips, embarrassed, clean, no voice",
+    "seconds": 2,
+    "date": "2026-12-31T11:53:22.475Z",
+    "requestId": "01a2cbf2-8d5d-7d62-a8af-c589f59dc13c",
+    "trimmedMs": 50
+  },
+  {
+    "id": "pasodoble",
+    "file": "assets/source/pasodoble.mp3",
+    "model": "fal-ai/elevenlabs/music",
+    "prompt": "Instrumental Spanish pasodoble at exactly 104 BPM, strict metronomic 2/4 march, constant tempo from the first beat to the last, no intro, no rubato, no fade out, no ending. Small comedic town brass band: tuba firmly on every beat, clarinets and accordion chords on the off-beats, snare drum, playful muted trumpet melody in A minor with Andalusian cadence. Dry, clear percussion, cheerful and slightly clumsy.",
+    "seconds": 30,
+    "date": "2026-12-31T11:53:28.991Z",
+    "requestId": "01a2cbf2-95ad-7641-8494-557a9d7affed"
   }
 ]

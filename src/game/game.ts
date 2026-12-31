@@ -385,6 +385,8 @@ export class Game {
         get position() { return game.physics.position; },
         get beat() { return game.beatNow(performance.now()); },
         get props() { return game.physics.props.map(({ body, type }) => ({ type, ...body.translation() })); },
+        /** Pulso del reloj en el instante de audio actual, sin descontar latencia. */
+        beatAt: (time: number) => game.audio?.clock.beatAt(time),
         tuning: this.tuning,
         level,
       },
