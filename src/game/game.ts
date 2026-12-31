@@ -38,6 +38,8 @@ const RESULT_SHIFT = 1.7;
 const WALK_IN = 1;
 /** Segundos en llegar al asiento de un recado, y en levantarse. */
 const SIT_DOWN = 0.7;
+/** La frase de fin del día sigue un rato junto al cartel de resultados. */
+const DAY_END_SPEECH = 5;
 /** Primer plano de la boca: segundos al despertar y al cambiarse los dientes. */
 const CLOSEUP = { wake: 4, swap: 1.5 };
 const CLOSEUP_DISTANCE = 2.1;
@@ -441,8 +443,11 @@ export class Game {
         case 'end':
           this.endedAt = this.time;
           if (e.phase === 'planta3') audio?.play('quejido3', { rate: 0.9 });
-          if (e.phase === 'won' && s.day) audio?.play('turbo', { gain: 0.6, rate: 0.8 });
-          else if (e.phase === 'won') audio?.play('cisterna', { delay: 1.5 });
+          this.later = null;
+          if (e.phase === 'won' && s.day) {
+            audio?.play('turbo', { gain: 0.6, rate: 0.8 });
+            this.say('say.dayEnd', DAY_END_SPEECH);
+          } else if (e.phase === 'won') audio?.play('cisterna', { delay: 1.5 });
           if (e.phase === 'accident') {
             audio?.play('charco');
             audio?.play('quejido3', { delay: 0.5 });
@@ -453,10 +458,10 @@ export class Game {
     }
   }
 
-  private say(key: Parameters<typeof lines>[0]): void {
+  private say(key: Parameters<typeof lines>[0], seconds?: number): void {
     const { denture } = this.state;
     const text = this.chatter.pick(lines(denture === 'horse' ? 'say.horse' : key));
-    this.speak(pronounce(text, denture));
+    this.speak(pronounce(text, denture), seconds);
   }
 
   /** Habla Eusebio: bocadillo y boca. */
