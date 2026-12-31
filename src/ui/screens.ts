@@ -1,0 +1,54 @@
+import type { GameState } from '../core/player';
+import { el } from './dom';
+import { t } from './i18n';
+
+export class Screens {
+  private readonly title = el('div', 'screen title');
+  private readonly result = el('div', 'screen result');
+
+  constructor(parent: HTMLElement) {
+    parent.append(this.title, this.result);
+    this.title.append(el('h1', '', t('title')), el('p', 'tagline', t('tagline')), el('p', 'start', t('loading')));
+    this.title.classList.add('show');
+  }
+
+  ready(): void {
+    const row = (key: string, text: string): HTMLElement => el('li', '', el('kbd', '', key), el('span', '', text));
+    this.title.replaceChildren(
+      el('h1', '', t('title')),
+      el('p', 'tagline', t('tagline')),
+      el('ul', 'how', row(t('keyMove'), t('howMove')), row(t('keyRush'), t('howRush')), row(t('keyTap'), t('howTap')), row(t('keySave'), t('howSave'))),
+      el('p', 'start', t('start')),
+    );
+  }
+
+  fail(): void {
+    this.title.replaceChildren(el('h1', '', t('title')), el('p', 'start', t('loadError')));
+  }
+
+  hideTitle(): void {
+    this.title.classList.remove('show');
+  }
+
+  showResult(s: GameState): void {
+    if (s.phase === 'playing') return;
+    const stat = (label: string, value: string): HTMLElement => el('li', '', el('span', '', label), el('strong', '', value));
+    this.result.dataset.phase = s.phase;
+    this.result.replaceChildren(
+      el('div', 'card',
+        el('h2', '', t(`${s.phase}.title`)),
+        el('p', '', t(`${s.phase}.text`)),
+        el('ul', 'stats',
+          stat(t('result.time'), `${s.time.toFixed(1)} s`),
+          stat(t('result.bones'), String(s.stats.falls)),
+          stat(t('result.saves'), String(s.stats.saves)),
+          stat(t('result.streak'), String(s.stats.bestStreak))),
+        el('p', 'again', el('kbd', '', 'R'), t('result.again'))),
+    );
+    this.result.classList.add('show');
+  }
+
+  hideResult(): void {
+    this.result.classList.remove('show');
+  }
+}

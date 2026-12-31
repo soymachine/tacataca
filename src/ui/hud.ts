@@ -1,0 +1,94 @@
+import { hasWalker, isTurbo, type GameState } from '../core/player';
+import type { BoneId } from '../core/types';
+import type { Tuning } from '../core/tuning';
+import { el } from './dom';
+import { t } from './i18n';
+
+export interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
+export class Hud {
+  private readonly bladderFill = el('i');
+  private readonly bladder = el('div', 'bladder', el('span', 'label', t('bladder')), el('div', 'tube', this.bladderFill));
+  private readonly distance = el('div', 'distance');
+  private readonly bones = el('ul', 'bones');
+  private readonly bubble = el('i', 'bubble');
+  private readonly level = el('div', 'level', el('div', 'vial', this.bubble, el('b'), el('b')), el('span', 'label', t('balance')));
+  private readonly pips = el('div', 'pips');
+  private readonly rhythm = el('div', 'rhythm', this.pips, el('span', 'label', t('streak')));
+  private readonly arrow = el('div', 'arrow');
+  private readonly rescueKey = el('kbd');
+  private readonly rescue = el('div', 'rescue', this.arrow, el('div', 'rescue-label', this.rescueKey, el('span', '', t('push'))));
+  private readonly speech = el('div', 'speech');
+  private readonly turboBanner = el('div', 'turbo-banner', t('turbo'));
+  private readonly root = el(
+    'div', 'hud', this.bladder, this.distance, this.bones,
+    el('div', 'dash', this.level, this.rhythm), this.rescue, this.speech, this.turboBanner, el('div', 'keys', t('hintKeys')),
+  );
+  private speechUntil = 0;
+  private shownBones = '';
+
+  constructor(parent: HTMLElement) {
+    parent.append(this.root);
+  }
+
+  update(s: GameState, tuning: Tuning, metresLeft: number, time: number): void {
+    this.bladderFill.style.width = `${s.bladder * 100}%`;
+    this.bladder.classList.toggle('urgent', s.bladder > 0.8);
+    this.distance.textContent = t('distance', { n: Math.max(0, Math.ceil(metresLeft)) });
+
+    // Nivel de burbuja: cuanto menos equilibrio, más se va hacia los lados.
+    const off = 1 - s.balance;
+    const sway = s.motion === 'upright' ? Math.sin(time * (2 + off * 4)) : 1;
+    this.bubble.style.left = `${50 + sway * off * 42}%`;
+    this.level.dataset.state = off > 0.7 ? 'bad' : off > 0.4 ? 'warn' : 'ok';
+
+    const wanted = tuning.beatsToTurbo;
+    while (this.pips.children.length < wanted) this.pips.append(el('i'));
+    while (this.pips.children.length > wanted) this.pips.lastChild?.remove();
+    [...this.pips.children].forEach((pip, i) => pip.classList.toggle('on', i < s.rhythm.streak));
+    this.rhythm.classList.toggle('turbo', isTurbo(s));
+    this.rhythm.classList.toggle('off', !hasWalker(s));
+    this.turboBanner.classList.toggle('show', isTurbo(s));
+
+    const bones = s.bones.join();
+    if (bones !== this.shownBones) {
+      this.shownBones = bones;
+      this.bones.replaceChildren(...s.bones.map((b: BoneId) => el('li', '', el('strong', '', t(`bone.${b}`)), el('span', '', t(`effect.${b}`)))));
+    }
+    if (time > this.speechUntil) this.speech.classList.remove('show');
+  }
+
+  /** Flecha hacia donde hay que empujar, con el tiempo que queda (0-1). */
+  showRescue(at: ScreenPoint, angle: number, key: string, left: number): void {
+    this.rescue.classList.add('show');
+    this.rescue.style.transform = `translate(${at.x}px, ${at.y}px)`;
+    this.arrow.style.transform = `rotate(${angle}rad) translateX(${70 + left * 30}px)`;
+    this.rescue.style.setProperty('--left', String(left));
+    this.rescueKey.textContent = key;
+  }
+
+  hideRescue(): void {
+    this.rescue.classList.remove('show');
+  }
+
+  say(text: string, time: number, seconds = 1.8): void {
+    this.speech.textContent = text;
+    this.speech.classList.remove('show');
+    void this.speech.offsetWidth; // Reinicia la animación de entrada.
+    this.speech.classList.add('show');
+    this.speechUntil = time + seconds;
+  }
+
+  placeSpeech(at: ScreenPoint): void {
+    this.speech.style.left = `${at.x}px`;
+    this.speech.style.top = `${at.y}px`;
+  }
+
+  reset(): void {
+    this.speechUntil = 0;
+    this.hideRescue();
+  }
+}

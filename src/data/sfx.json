@@ -1,0 +1,9 @@
+{
+  "golpe":    { "file": null, "gain": 0.9 },
+  "crujido":  { "file": null, "gain": 0.9 },
+  "caida":    { "file": null, "gain": 1.0 },
+  "cisterna": { "file": null, "gain": 0.8 },
+  "quejido1": { "file": null, "gain": 0.8 },
+  "quejido2": { "file": null, "gain": 0.8 },
+  "quejido3": { "file": null, "gain": 0.8 }
+}

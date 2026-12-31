@@ -1,0 +1,392 @@
+import * as THREE from 'three';
+import { GameAudio } from '../audio/audio';
+import { applyCollision, createGame, hasWalker, isRushing, isTurbo, reachBathroom, step, tapWalker, type GameState } from '../core/player';
+import { Rng } from '../core/rng';
+import type { GameEvent, PlayerInput, Vec2 } from '../core/types';
+import { level, surfaceAt } from '../data/level';
+import { Hud, type ScreenPoint } from '../ui/hud';
+import { lines } from '../ui/i18n';
+import { loadTuning, TuningPanel } from '../ui/panel';
+import type { Screens } from '../ui/screens';
+import { Effects } from './effects';
+import { Eusebio } from './eusebio';
+import { buildHallway, DOOR_OPEN } from './hallway';
+import { Input } from './input';
+import { Physics } from './physics';
+
+const STEP = 1 / 60;
+const MAX_FRAME = 0.1;
+/** Ángulo fijo de cámara: alta, en tres cuartos, mirando hacia el baño. */
+const CAMERA_DIR = new THREE.Vector3(-0.5, 0.86, 0.95).normalize();
+const CAMERA_FAR = 14.5;
+const CAMERA_NEAR = 8;
+const LOOK_AHEAD = 2.4;
+
+interface Transform {
+  p: THREE.Vector3;
+  q: THREE.Quaternion;
+}
+
+export class Game {
+  private readonly renderer = new THREE.WebGLRenderer({ antialias: true });
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
+  private readonly sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
+  private readonly hallway = buildHallway(level);
+  private readonly eusebio = new Eusebio();
+  private readonly effects = new Effects();
+  private readonly tuning = loadTuning();
+  private readonly hud: Hud;
+  private readonly panel: TuningPanel;
+  private readonly input: Input;
+
+  private audio: GameAudio | null = null;
+  private starting = false;
+  private seed: number;
+  private state: GameState;
+  private physics: Physics;
+  /** Solo para frases; no toca el azar de la partida. */
+  private chatter = new Rng(1);
+
+  private accumulator = 0;
+  private lastFrame = 0;
+  private time = 0;
+  private previous: Vec2;
+  private readonly propsBefore: Transform[] = [];
+  private readonly lastRagdoll = new Map<string, Transform>();
+  private lastTap = -10;
+  private lastRecover = -10;
+  private lastBump = -10;
+  private endedAt = 0;
+  private resultShown = false;
+  private readonly focus = new THREE.Vector3();
+  private cameraDistance = CAMERA_FAR;
+
+  constructor(parent: HTMLElement, private readonly screens: Screens) {
+    const params = new URLSearchParams(location.search);
+    this.seed = Number(params.get('seed') ?? NaN);
+    if (!Number.isFinite(this.seed)) this.seed = Date.now() % 1_000_000;
+    this.state = createGame(this.seed, this.tuning);
+    this.physics = new Physics(level, STEP);
+    this.previous = this.physics.position;
+
+    this.setupScene(parent);
+    this.hud = new Hud(parent);
+    this.panel = new TuningPanel(parent, this.tuning);
+    this.input = new Input({
+      tap: (at) => this.tap(at),
+      restart: () => this.restart(),
+      togglePanel: () => this.panel.toggle(),
+      anyKey: () => void this.begin(),
+    });
+    window.addEventListener('pointerdown', () => void this.begin());
+    this.restart(false);
+    if (params.has('debug')) this.exposeDebug();
+    this.renderer.setAnimationLoop((now) => this.frame(now));
+  }
+
+  private setupScene(parent: HTMLElement): void {
+    const { renderer, scene, sun } = this;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    parent.prepend(renderer.domElement);
+    scene.background = new THREE.Color(0x20342e);
+    scene.add(new THREE.HemisphereLight(0xfffaf0, 0x9fb8a6, 1.7), sun, sun.target);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.normalBias = 0.03;
+    Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 9, bottom: -9, near: 1, far: 30 });
+    scene.add(this.hallway.group, this.eusebio.view, this.effects.group);
+    const resize = (): void => {
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setSize(innerWidth, innerHeight);
+      this.camera.aspect = innerWidth / innerHeight;
+      this.camera.updateProjectionMatrix();
+    };
+    window.addEventListener('resize', resize);
+    resize();
+  }
+
+  private async begin(): Promise<void> {
+    if (this.audio || this.starting) return;
+    this.starting = true;
+    this.audio = await GameAudio.start(this.tuning.bpm);
+    this.screens.hideTitle();
+    this.restart(false);
+  }
+
+  private restart(nextSeed = true): void {
+    if (nextSeed) this.seed++;
+    this.state = createGame(this.seed, this.tuning);
+    this.chatter = new Rng(this.seed ^ 0x5bd1e995);
+    this.physics.dispose();
+    this.physics = new Physics(level, STEP);
+    this.previous = this.physics.position;
+    this.propsBefore.length = 0;
+    this.lastRagdoll.clear();
+    this.lastTap = this.lastRecover = this.lastBump = -10;
+    this.resultShown = false;
+    this.accumulator = 0;
+    this.effects.reset();
+    this.hallway.door.rotation.y = DOOR_OPEN;
+    this.eusebio.view.visible = true;
+    this.focus.set(level.start.x + LOOK_AHEAD, 0.6, 0);
+    this.cameraDistance = CAMERA_FAR;
+    this.screens.hideResult();
+    this.hud.reset();
+  }
+
+  private beatNow(performanceTime: number): number {
+    if (!this.audio) return 0;
+    return this.audio.clock.beatAt(this.audio.clock.heardAt(performanceTime) - this.tuning.inputOffset);
+  }
+
+  private tap(performanceTime: number): void {
+    if (!this.audio) return;
+    const events = tapWalker(this.state, this.beatNow(performanceTime), this.tuning);
+    if (events.length === 0) return;
+    this.lastTap = this.time;
+    if (hasWalker(this.state)) this.audio.play('golpe', { rate: isTurbo(this.state) ? 1.12 : 1 });
+    this.handle(events);
+  }
+
+  private frame(now: number): void {
+    const dt = Math.min(MAX_FRAME, (now - this.lastFrame) / 1000 || 0);
+    this.lastFrame = now;
+    this.time += dt;
+    const beat = this.beatNow(performance.now());
+    const input = this.input.read();
+    if (this.audio) {
+      this.audio.clock.setBpm(this.tuning.bpm);
+      this.accumulator += dt;
+      while (this.accumulator >= STEP) {
+        this.accumulator -= STEP;
+        this.simulate(input, beat);
+      }
+      this.audio.music.turbo = isTurbo(this.state);
+    }
+    this.draw(input, beat, this.accumulator / STEP, dt);
+  }
+
+  private simulate(input: PlayerInput, beat: number): void {
+    const s = this.state;
+    const at = this.physics.position;
+    this.previous = at;
+    this.physics.props.forEach(({ body }, i) => copyBody(body, (this.propsBefore[i] ??= newTransform())));
+    this.handle(step(s, input, surfaceAt(level, at), beat, this.tuning, STEP));
+    if (s.phase === 'playing') {
+      const { velocity, hardness } = this.physics.move(s.vel, STEP);
+      this.handle(applyCollision(s, velocity, hardness, this.tuning));
+      if (at.x >= level.bathroom.x - 0.1 && Math.abs(at.z) < level.bathroom.halfWidth) this.handle(reachBathroom(s));
+    }
+    this.physics.step();
+  }
+
+  private handle(events: GameEvent[]): void {
+    const audio = this.audio;
+    const s = this.state;
+    const { x, z } = this.physics.position;
+    for (const e of events) {
+      switch (e.type) {
+        case 'step':
+          audio?.play('paso', { gain: this.input.read().rush ? 0.5 : 0.3, rate: e.foot ? 1.1 : 0.95 });
+          break;
+        case 'bump':
+          audio?.play('choque', { gain: Math.min(1, 0.35 + e.strength * 0.25) });
+          this.effects.dust(x + Math.cos(s.heading) * 0.5, z + Math.sin(s.heading) * 0.5, 5);
+          if (e.strength > 0.5 && this.time - this.lastBump > 3) this.say('say.bump');
+          this.lastBump = this.time;
+          break;
+        case 'carpetEdge':
+          audio?.play('choque', { gain: 0.3, rate: 0.7 });
+          this.say('say.carpet');
+          break;
+        case 'stumble':
+          audio?.play('quejido2', { rate: 1.15 });
+          this.say('say.stumble');
+          break;
+        case 'recovered':
+          this.lastRecover = this.time;
+          this.say('say.recovered');
+          break;
+        case 'fall':
+          this.startFall(e.dir);
+          break;
+        case 'gettingUp':
+          this.finishFall();
+          break;
+        case 'beatHit':
+          this.effects.pulse('hit');
+          this.effects.dust(x + Math.cos(s.heading) * 0.6, z + Math.sin(s.heading) * 0.6, isTurbo(s) ? 5 : 3);
+          break;
+        case 'beatMiss':
+          this.effects.pulse('miss');
+          audio?.play('fallo', { gain: e.lostTurbo ? 0.8 : 0.4 });
+          break;
+        case 'turbo':
+          audio?.play('turbo', { gain: 0.6 });
+          this.say('say.turbo');
+          break;
+        case 'noWalker':
+          this.say('say.noWalker');
+          break;
+        case 'bladderWarning':
+          this.say('say.bladder');
+          break;
+        case 'end':
+          this.endedAt = this.time;
+          if (e.phase === 'won') audio?.play('cisterna', { delay: 1.1 });
+          if (e.phase === 'accident') {
+            audio?.play('charco');
+            audio?.play('quejido3', { delay: 0.5 });
+            this.effects.accident(x, z);
+          }
+          break;
+      }
+    }
+  }
+
+  private say(key: Parameters<typeof lines>[0]): void {
+    this.hud.say(this.chatter.pick(lines(key)), this.time);
+  }
+
+  private startFall(dir: Vec2): void {
+    const s = this.state;
+    this.physics.startRagdoll(this.eusebio.parts, s.vel, dir);
+    // La muñeca rota suelta el andador para siempre: ahí se queda, tirado.
+    if (this.eusebio.walker.visible && !this.physics.walker) this.physics.throwWalker(this.eusebio.walker, s.vel, dir);
+    this.audio?.play('crujido', { delay: 0.32 });
+    this.audio?.play('caida', { delay: 0.3 });
+    this.audio?.play(this.chatter.pick(['quejido1', 'quejido3'] as const), { delay: 0.65 });
+    this.say('say.fall');
+    const { x, z } = this.physics.position;
+    this.effects.dust(x + dir.x * 0.6, z + dir.z * 0.6, 10, 0.35);
+  }
+
+  private finishFall(): void {
+    // Se guarda la última postura para fundirla con la de levantarse.
+    for (const { name } of this.eusebio.parts) {
+      const body = this.physics.ragdollBody(name);
+      if (body) this.lastRagdoll.set(name, copyBody(body, newTransform()));
+    }
+    this.physics.endRagdoll();
+    if (hasWalker(this.state) && this.physics.walker) {
+      this.lastRagdoll.set('walker', copyBody(this.physics.walker, newTransform()));
+      this.physics.dropWalker();
+    }
+  }
+
+  private draw(input: PlayerInput, beat: number, alpha: number, dt: number): void {
+    const s = this.state;
+    const now = this.physics.position;
+    let x = THREE.MathUtils.lerp(this.previous.x, now.x, alpha);
+    let z = THREE.MathUtils.lerp(this.previous.z, now.z, alpha);
+    const sinceEnd = this.time - this.endedAt;
+    if (s.phase === 'won') {
+      // Entra, cierra y no se hable más.
+      const u = Math.min(1, sinceEnd / 0.7);
+      x += u * 1.4;
+      z *= 1 - u;
+      s.gait += dt * 3;
+      s.heading = 0;
+      this.hallway.door.rotation.y = DOOR_OPEN * (1 - THREE.MathUtils.smoothstep(sinceEnd, 0.55, 0.85));
+      this.eusebio.view.visible = sinceEnd < 0.85;
+    }
+
+    this.physics.props.forEach(({ body }, i) => {
+      const view = this.hallway.props[i];
+      if (!view) return;
+      const cur = copyBody(body, newTransform());
+      const before = this.propsBefore[i] ?? cur;
+      view.position.lerpVectors(before.p, cur.p, alpha);
+      view.quaternion.slerpQuaternions(before.q, cur.q, alpha);
+    });
+
+    const weight = s.motion === 'fallen' ? 1 : s.motion === 'gettingUp' ? 1 - THREE.MathUtils.smoothstep(s.motionTime / this.tuning.getUpSeconds, 0, 1) : 0;
+    this.eusebio.update(x, z, {
+      state: s,
+      rushing: isRushing(s, input),
+      speed: s.phase === 'won' ? 1.5 : Math.hypot(s.vel.x, s.vel.z),
+      beat: beat - Math.floor(beat),
+      sinceTap: this.time - this.lastTap,
+      sinceRecover: this.time - this.lastRecover,
+      time: this.time,
+    }, weight, (name) => this.ragdollTransform(name));
+    this.effects.update(dt, x, z, beat, s.phase === 'playing' && s.motion === 'upright' && hasWalker(s) && this.audio !== null, isTurbo(s));
+
+    this.moveCamera(x, z, dt);
+    this.drawHud(x, now, sinceEnd);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private ragdollTransform(name: string): Transform | null {
+    const body = name === 'walker' ? this.physics.walker : this.physics.ragdollBody(name);
+    if (body) return copyBody(body, newTransform());
+    return this.state.motion === 'gettingUp' ? (this.lastRagdoll.get(name) ?? null) : null;
+  }
+
+  private moveCamera(x: number, z: number, dt: number): void {
+    const s = this.state;
+    const close = s.motion === 'fallen' || s.phase === 'accident' || s.phase === 'won';
+    const ease = 1 - Math.exp(-dt * (close ? 4 : 3.2));
+    this.focus.x += (x + (close ? 0 : LOOK_AHEAD) - this.focus.x) * ease;
+    this.focus.z += (z * 0.35 - this.focus.z) * ease;
+    this.cameraDistance += ((close ? CAMERA_NEAR : CAMERA_FAR) - this.cameraDistance) * ease;
+    this.camera.position.copy(this.focus).addScaledVector(CAMERA_DIR, this.cameraDistance);
+    this.camera.lookAt(this.focus);
+    this.sun.target.position.set(this.focus.x, 0, 0);
+    this.sun.position.set(this.focus.x - 5, 13, 6);
+  }
+
+  private drawHud(x: number, at: Vec2, sinceEnd: number): void {
+    const s = this.state;
+    this.hud.update(s, this.tuning, level.bathroom.x - x, this.time);
+    this.hud.placeSpeech(this.project(this.eusebio.headPosition(new THREE.Vector3())));
+    if (s.motion === 'stumble' && s.phase === 'playing') {
+      const push = { x: -s.fallDir.x, z: -s.fallDir.z };
+      const from = this.project(new THREE.Vector3(at.x, 0.6, at.z));
+      const to = this.project(new THREE.Vector3(at.x + push.x, 0.6, at.z + push.z));
+      const key = push.x > 0.5 ? 'D' : push.x < -0.5 ? 'A' : push.z > 0 ? 'S' : 'W';
+      this.hud.showRescue(from, Math.atan2(to.y - from.y, to.x - from.x), key, 1 - s.motionTime / this.tuning.stumbleWindow);
+    } else {
+      this.hud.hideRescue();
+    }
+    const delay = s.phase === 'won' ? 1.3 : 1.6;
+    if (s.phase !== 'playing' && !this.resultShown && sinceEnd > delay) {
+      this.resultShown = true;
+      this.screens.showResult(s);
+    }
+  }
+
+  private project(v: THREE.Vector3): ScreenPoint {
+    v.project(this.camera);
+    return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+  }
+
+  /** Solo con ?debug: lo usan las pruebas de Playwright. */
+  private exposeDebug(): void {
+    const game = this;
+    Object.assign(window, {
+      __tacataca: {
+        get state() { return game.state; },
+        get position() { return game.physics.position; },
+        get beat() { return game.beatNow(performance.now()); },
+        get props() { return game.physics.props.map(({ body, type }) => ({ type, ...body.translation() })); },
+        tuning: this.tuning,
+        level,
+      },
+    });
+  }
+}
+
+function newTransform(): Transform {
+  return { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+}
+
+function copyBody(body: { translation(): THREE.Vector3Like; rotation(): THREE.QuaternionLike }, into: Transform): Transform {
+  into.p.copy(body.translation());
+  into.q.copy(body.rotation() as THREE.Quaternion);
+  return into;
+}
