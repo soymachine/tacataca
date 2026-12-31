@@ -200,5 +200,38 @@
     "date": "2026-12-31T12:54:51.193Z",
     "requestId": "01a2cc2a-6d69-7012-a951-e5e127dd723c",
     "url": "https://v3b.fal.media/files/b/0ab8a1a8/FBUtUZPA2K3FQvhOUTKbE_rigged_character.glb"
+  },
+  {
+    "id": "virtudes-modelo",
+    "file": "assets/style/virtudes-modelo.png",
+    "model": "fal-ai/nano-banana-2/edit",
+    "prompt": "Using the attached picture only as the style reference (same handmade matte plasticine stop-motion look, same chunky rounded shapes, oversized head, big hands, short legs, same eyes and level of detail), create a DIFFERENT character from the same comedy 3D video game: Doña Virtudes, a sharp-tongued, elegant and formidable woman of about 82, plump and short. Big lilac-white hair in a rounded perm with a bun on top, red cat-eye glasses, thin arched eyebrows, one raised, red lipstick and a sly, superior half smile, pearl necklace, gold round earrings. Purple knee-length dress with long sleeves and a small brooch, legs clearly separated below the hem, pink house slippers. Proud and clever, dignified, never pathetic. Character reference for 3D modelling: full body from head to feet, perfectly front view at eye level, standing upright in a symmetrical A-pose, arms straight and held about 45 degrees away from the body, clear gap between the arms and the body, feet pointing forward. Empty open hands with five separate fingers. Plain flat light grey background, even shadowless lighting, a single character, nothing else in the picture. No text, no logos, no walking frame.",
+    "references": [
+      "assets/style/eusebio-modelo.png"
+    ],
+    "date": "2026-12-31T15:29:49.375Z",
+    "requestId": "01a2ccb8-9174-7a41-bfd1-eabff35b4c62"
+  },
+  {
+    "id": "borja-modelo",
+    "file": "assets/style/borja-modelo.png",
+    "model": "fal-ai/nano-banana-2/edit",
+    "prompt": "Using the attached picture only as the style reference (same handmade matte plasticine stop-motion look, same chunky rounded shapes, oversized head, big hands, short legs, same eyes and level of detail), create a DIFFERENT character from the same comedy 3D video game: Borja, the opportunistic posh grandson, a slim man of about 28. Dark brown hair slicked back with shiny gel and a big quiff, thick eyebrows, clean shaven, an enormous fake charming white smile and calculating eyes. Fitted pink polo shirt, a navy blue jumper draped over the shoulders with the sleeves tied in a knot on the chest, beige chinos, brown leather loafers without socks, a wristwatch. Taller and thinner than the elderly characters, smug and funny, clearly the villain. Character reference for 3D modelling: full body from head to feet, perfectly front view at eye level, standing upright in a symmetrical A-pose, arms straight and held about 45 degrees away from the body, clear gap between the arms and the body, feet pointing forward. Empty open hands with five separate fingers. Plain flat light grey background, even shadowless lighting, a single character, nothing else in the picture. No text, no logos, no walking frame.",
+    "references": [
+      "assets/style/eusebio-modelo.png"
+    ],
+    "date": "2026-12-31T15:29:59.799Z",
+    "requestId": "01a2ccb8-c048-7290-af85-8c393ed76f94"
+  },
+  {
+    "id": "remedios-modelo",
+    "file": "assets/style/remedios-modelo.png",
+    "model": "fal-ai/nano-banana-2/edit",
+    "prompt": "Using the attached picture only as the style reference (same handmade matte plasticine stop-motion look, same chunky rounded shapes, oversized head, big hands, short legs, same eyes and level of detail), create a DIFFERENT character from the same comedy 3D video game: Remedios, the strict but good-hearted nurse of the nursing home, a sturdy woman of about 50 with warm tanned skin. Dark brown hair in a tight high bun, small white nurse cap with a small teal heart, thick stern eyebrows, pursed lips, nobody fools her. White nurse uniform tunic with teal trim and a teal belt, a small golden fob watch pinned on the chest, white trousers with a clear gap between the legs, teal clogs. Professional and imposing, funny, not sexualised. Character reference for 3D modelling: full body from head to feet, perfectly front view at eye level, standing upright in a symmetrical A-pose, arms straight and held about 45 degrees away from the body, clear gap between the arms and the body, feet pointing forward. Empty open hands with five separate fingers. Plain flat light grey background, even shadowless lighting, a single character, nothing else in the picture. No text, no logos, no walking frame.",
+    "references": [
+      "assets/style/eusebio-modelo.png"
+    ],
+    "date": "2026-12-31T15:30:10.750Z",
+    "requestId": "01a2ccb8-e8f0-7493-b996-3207fc53d333"
   }
 ]
