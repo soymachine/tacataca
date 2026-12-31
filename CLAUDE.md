@@ -11,6 +11,7 @@ Comedia de supervivencia en 3D para navegador. Diseño completo: `docs/plan.md`.
 - `npm run build` · tipos + `dist/` estático
 - `npm run assets:sfx` · muestra lista y coste; solo genera con `-- --yes`
 - `npm run assets:steps` · separa las pisadas de una grabación (`scripts/assets/steps.json`), sin gastar
+- `npm run assets:images` · imágenes de estilo en `assets/style/`; igual, solo gasta con `-- --yes`
 - `npm run assets:music` · igual, para la música; `assets:music:cut` recorta el bucle sin gastar
 
 ## Arquitectura

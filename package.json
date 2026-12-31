@@ -12,6 +12,7 @@
     "test:e2e": "npm run build && playwright test",
     "assets:sfx": "node scripts/assets/generate-sfx.mjs",
     "assets:steps": "node scripts/assets/cut-steps.mjs",
+    "assets:images": "node scripts/assets/generate-image.mjs",
     "assets:music": "node scripts/assets/generate-music.mjs",
     "assets:music:cut": "node scripts/assets/cut-music.mjs"
   },

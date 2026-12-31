@@ -143,5 +143,16 @@
     "date": "2026-12-31T12:23:01.466Z",
     "requestId": "01a2cc0d-b215-7590-86f5-285434d47dd4",
     "trimmedMs": 436
+  },
+  {
+    "id": "eusebio-estilo",
+    "file": "assets/style/eusebio-estilo.png",
+    "model": "fal-ai/nano-banana-2/edit",
+    "prompt": "Turn this rough game prototype screenshot into the definitive art style key image for a comedy 3D video game. Keep the same character design and colours: Eusebio, a stubborn, clever and charming 84-year-old man, bald with white tufts over the ears, round dark-rimmed glasses, bushy white eyebrows and moustache, big pinkish nose, red cardigan over a cream shirt, high-waisted brown trousers, blue house slippers with white pompoms, leaning on an aluminium walking frame with mustard-yellow grips. Handmade plasticine stop-motion look: simple rounded chunky shapes, oversized head, enormous hands, short legs, subtle fingerprints and tool marks in the clay, matte surfaces. His mouth is clearly visible under the moustache, slightly open in a determined, mischievous grimace with big dentures; he is on an urgent mission. Dignified and funny, never pathetic. Full body from head to slippers, three-quarter front view, camera slightly above, he is large and centred in the frame, whole walking frame visible. Setting: nursing home corridor, cream walls, hospital-green wainscot, wooden handrail, cream and pale green checkered floor, simple and uncluttered. Soft warm studio lighting, soft shadows, clean readable silhouette. Remove the green circles on the floor. No text, no logos, no interface, no other people.",
+    "references": [
+      "assets/style/eusebio-referencia.jpg"
+    ],
+    "date": "2026-12-31T12:49:27.049Z",
+    "requestId": "01a2cc25-bfa5-7122-81e0-04be87515396"
   }
 ]
