@@ -233,5 +233,75 @@
     ],
     "date": "2026-12-31T15:30:10.750Z",
     "requestId": "01a2ccb8-e8f0-7493-b996-3207fc53d333"
+  },
+  {
+    "id": "virtudes-3d",
+    "file": "assets/source/virtudes.glb",
+    "model": "fal-ai/meshy/v7.1/image-to-3d",
+    "references": [
+      "assets/style/virtudes-modelo.png"
+    ],
+    "options": {
+      "model_type": "standard",
+      "topology": "triangle",
+      "target_polycount": 15000,
+      "should_remesh": true,
+      "should_texture": true,
+      "pose_mode": "a-pose"
+    },
+    "date": "2026-12-31T15:33:48.169Z",
+    "requestId": "01a2ccb9-e94f-7271-8a4a-0e784f5f6a96",
+    "url": "https://v3b.fal.media/files/b/0ab8a55d/hDwf5FXl3GeC_Z0KKrcsQ_model.glb"
+  },
+  {
+    "id": "virtudes-esqueleto-3d",
+    "file": "assets/source/virtudes-esqueleto.glb",
+    "model": "fal-ai/meshy/rigging",
+    "references": [
+      "assets/source/virtudes.glb"
+    ],
+    "options": {
+      "height_meters": 1.5,
+      "include_fingers": true,
+      "skeleton_template": "mixamo"
+    },
+    "date": "2026-12-31T15:34:20.794Z",
+    "requestId": "01a2ccbc-64f1-7653-bc48-4b918503d3c4",
+    "url": "https://v3b.fal.media/files/b/0ab8a565/bB49hx3EfnU2pLvcACMEP_rigged_character.glb"
+  },
+  {
+    "id": "borja-3d",
+    "file": "assets/source/borja.glb",
+    "model": "fal-ai/meshy/v7.1/image-to-3d",
+    "references": [
+      "assets/style/borja-modelo.png"
+    ],
+    "options": {
+      "model_type": "standard",
+      "topology": "triangle",
+      "target_polycount": 15000,
+      "should_remesh": true,
+      "should_texture": true,
+      "pose_mode": "a-pose"
+    },
+    "date": "2026-12-31T15:37:00.909Z",
+    "requestId": "01a2ccbc-e449-7051-844c-f1f431643c40",
+    "url": "https://v3b.fal.media/files/b/0ab8a570/2MQfwSfu9jH6tf5A0q8t5_model.glb"
+  },
+  {
+    "id": "borja-esqueleto-3d",
+    "file": "assets/source/borja-esqueleto.glb",
+    "model": "fal-ai/meshy/rigging",
+    "references": [
+      "assets/source/borja.glb"
+    ],
+    "options": {
+      "height_meters": 1.75,
+      "include_fingers": true,
+      "skeleton_template": "mixamo"
+    },
+    "date": "2026-12-31T15:37:42.031Z",
+    "requestId": "01a2ccbf-55e2-71a1-9618-bf3a7f071f61",
+    "url": "https://v3b.fal.media/files/b/0ab8a579/n_gGkERRrnPB7zuJDsWo3_rigged_character.glb"
   }
 ]

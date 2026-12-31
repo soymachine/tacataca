@@ -85,8 +85,62 @@ export function surfaceAt(l: Level, p: Vec2): Surface {
   return 'floor';
 }
 
-/** Siguiente parada de un sitio a otro pasando por las puertas; `to` si ya hay paso libre. */
+/** Siguiente parada de un sitio a otro, por las puertas y rodeando los muebles; `to` si ya hay paso libre. */
 export function wayThrough(l: Level): (from: Vec2, to: Vec2) => Vec2 {
+  const doors = wayByDoors(l);
+  const blocks = l.furniture.map((f): Area => {
+    const [sx, , sz] = l.furnitureSizes[f.type];
+    return { x0: f.x - sx / 2 - BODY, x1: f.x + sx / 2 + BODY, z0: f.z - sz / 2 - BODY, z1: f.z + sz / 2 + BODY };
+  });
+  const free = (a: Vec2, b: Vec2): boolean => !blocks.some((r) => crosses(a, b, r));
+  return (from, to) => {
+    const next = doors(from, to);
+    if (free(from, next)) return next;
+    // Camino más corto de esquina en esquina, desde la meta hacia aquí.
+    const area = areaAt(l, from);
+    const corners = blocks
+      .flatMap((r) => [r.x0 - CORNER, r.x1 + CORNER].flatMap((x) => [r.z0 - CORNER, r.z1 + CORNER].map((z) => ({ x, z }))))
+      .filter((p) => p.x > area.x0 + 0.2 && p.x < area.x1 - 0.2 && p.z > area.z0 + 0.2 && p.z < area.z1 - 0.2)
+      .filter((p) => !blocks.some((r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1));
+    const nodes = corners.map((at) => ({ at, cost: free(at, next) ? gap(at, next) : Infinity }));
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const n of nodes) for (const m of nodes) {
+        const cost = m.cost + gap(n.at, m.at);
+        if (cost < n.cost - 1e-6 && free(n.at, m.at)) [n.cost, changed] = [cost, true];
+      }
+    }
+    let best = { at: next, cost: Infinity };
+    for (const n of nodes) {
+      const cost = n.cost + gap(from, n.at);
+      if (cost < best.cost && gap(from, n.at) > 0.01 && free(from, n.at)) best = { at: n.at, cost };
+    }
+    return best.at;
+  };
+}
+
+/** Holgura para doblar las esquinas sin rozarlas. */
+const CORNER = 0.05;
+const gap = (a: Vec2, b: Vec2): number => Math.hypot(a.x - b.x, a.z - b.z);
+/** Medio cuerpo de quien pasa junto a un mueble. */
+const BODY = 0.3;
+
+/** ¿Pasa el segmento por dentro del rectángulo? */
+function crosses(a: Vec2, b: Vec2, r: Area): boolean {
+  let [enter, leave] = [0, 1];
+  for (const [p, d, min, max] of [[a.x, b.x - a.x, r.x0, r.x1], [a.z, b.z - a.z, r.z0, r.z1]] as const) {
+    if (Math.abs(d) < 1e-9) {
+      if (p <= min || p >= max) return false;
+      continue;
+    }
+    const [t0, t1] = [(min - p) / d, (max - p) / d];
+    enter = Math.max(enter, Math.min(t0, t1));
+    leave = Math.min(leave, Math.max(t0, t1));
+  }
+  return leave - enter > 1e-6;
+}
+
+function wayByDoors(l: Level): (from: Vec2, to: Vec2) => Vec2 {
   const z = -l.halfWidth - THICK / 2;
   return (from, to) => {
     const here = roomAt(l, from);

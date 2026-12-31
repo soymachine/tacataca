@@ -46,6 +46,22 @@ describe('Borja', () => {
     expect(run(s, { x: 2, z: -1.9 }, DT)).toEqual([]);
   });
 
+  it('rodea los muebles en vez de atravesarlos', () => {
+    for (const at of [{ x: 34, z: -6.5 }, { x: 40.2, z: -7 }, { x: 29.5, z: -7.2 }, { x: 13.3, z: -6.6 }, { x: 21, z: -6.3 }]) {
+      const s = start();
+      s.denture = 'gold';
+      const b = s.borja!;
+      for (let i = 0; i < 90 * 60 && s.denture === 'gold'; i++) {
+        stepBorja(s, at, way, t, DT);
+        for (const f of mondayLevel.furniture) {
+          const [sx, , sz] = mondayLevel.furnitureSizes[f.type];
+          expect(Math.abs(b.x - f.x) < sx / 2 && Math.abs(b.z - f.z) < sz / 2).toBe(false);
+        }
+      }
+      expect(s.denture).toBe('none');
+    }
+  });
+
   it('la dentadura de caballo lo espanta de lejos', () => {
     const s = start();
     run(s, far, t.borjaArrives + 25);

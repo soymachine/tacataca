@@ -10,6 +10,27 @@
       "polycount": 30000,
       "heightMeters": 1.45,
       "fingers": true
+    },
+    {
+      "id": "virtudes",
+      "image": "assets/style/virtudes-modelo.png",
+      "polycount": 15000,
+      "heightMeters": 1.5,
+      "fingers": true
+    },
+    {
+      "id": "borja",
+      "image": "assets/style/borja-modelo.png",
+      "polycount": 15000,
+      "heightMeters": 1.75,
+      "fingers": true
+    },
+    {
+      "id": "remedios",
+      "image": "assets/style/remedios-modelo.png",
+      "polycount": 15000,
+      "heightMeters": 1.6,
+      "fingers": true
     }
   ]
 }
