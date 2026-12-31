@@ -17,11 +17,15 @@ type RefCol = {
   onSnapshot(f: (s: { docs: Doc[]; metadata: Doc['metadata'] }) => void, e?: (e: DbError) => void): () => void;
 };
 type BaseDatos = { doc(ruta: string): RefDoc; collection(ruta: string): RefCol };
+type Conectores = {
+  callTool(servidor: string, herramienta: string, entrada: unknown, opciones?: { cache: false }): Promise<unknown>;
+};
 type Usuario = { isOwner(): Promise<boolean | null> };
 
 interface Window {
   claude?: {
     use(n: 'db'): Promise<BaseDatos | null>;
+    use(n: 'mcp'): Promise<Conectores | null>;
     use(n: 'user'): Promise<Usuario | null>;
     hot?: { data?: unknown; ready?(f: (d: unknown) => void): void; snapshot?(f: () => unknown): void };
   };

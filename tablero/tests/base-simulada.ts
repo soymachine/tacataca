@@ -1,7 +1,12 @@
 /** Base de datos de mentira con las reglas de la de verdad. Se inyecta en la página; no va en el tablero publicado. */
 export type Semilla = Record<string, Record<string, unknown>>;
 
-export function simular({ semilla, modo }: { semilla: Semilla; modo: 'bien' | 'sin-base' | 'falla' }): void {
+/** Qué contesta la tarea al encargar; un código es un rechazo del conector. */
+export type Tarea = 'arranca' | 'sin-sesion' | 'no-apunta' | 'sin-conectores' | { code: string; message: string };
+
+export function simular({ semilla, modo, tarea = 'arranca' }: { semilla: Semilla; modo: 'bien' | 'sin-base' | 'falla'; tarea?: Tarea }): void {
+  const llamadas: unknown[] = [];
+  let guardaMal = modo === 'falla';
   const clave = 'base-simulada';
   const guardado = localStorage.getItem(clave);
   const docs = new Map<string, Record<string, unknown>>(Object.entries(guardado ? JSON.parse(guardado) : semilla));
@@ -22,7 +27,7 @@ export function simular({ semilla, modo }: { semilla: Semilla; modo: 'bien' | 's
   };
   const escribe = async (f: () => void): Promise<void> => {
     await espera();
-    if (modo === 'falla') throw { code: 'unavailable', message: 'simulado' };
+    if (guardaMal) throw { code: 'unavailable', message: 'simulado' };
     f();
     cambia();
   };
@@ -48,8 +53,24 @@ export function simular({ semilla, modo }: { semilla: Semilla; modo: 'bien' | 's
         escucha(() => f({ docs: [...docs.keys()].filter((r) => r.startsWith(`${col}/`)).map(foto), metadata: meta })),
     }),
   };
+  const mcp = {
+    callTool: async (...a: unknown[]) => {
+      llamadas.push(a);
+      await new Promise((r) => setTimeout(r, 400));
+      if (typeof tarea === 'object') throw tarea;
+      if (tarea === 'no-apunta') guardaMal = true;
+      const cuerpo = tarea === 'sin-sesion' ? {} : { session_id: 'cse_01Prueba' };
+      return { content: [{ type: 'text', text: JSON.stringify(cuerpo) }], payload: cuerpo };
+    },
+  };
+  const capacidades: Record<string, unknown> = {
+    db: modo === 'sin-base' ? null : db,
+    user: { isOwner: async () => true },
+    mcp: tarea === 'sin-conectores' ? null : mcp,
+  };
   Object.assign(window, {
-    claude: { use: async (n: string) => (n === 'db' ? (modo === 'sin-base' ? null : db) : n === 'user' ? { isOwner: async () => true } : null) },
+    claude: { use: async (n: string) => capacidades[n] ?? null },
+    __llamadas: llamadas,
     /** Lo que haría otra sesión escribiendo por su cuenta. */
     __otra: (ruta: string, d: Record<string, unknown>) => { docs.set(ruta, { ...docs.get(ruta), ...d }); cambia(); },
     __leer: (ruta: string) => docs.get(ruta) ?? null,

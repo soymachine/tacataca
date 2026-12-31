@@ -2,12 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   type Area, type Campos, type Estado, type Novedad, type Principal, type Tarjeta,
-  leerArea, leerPrincipal, leerTarjeta, nombreCorto, nombreEstado,
+  encargadaHasta, leerArea, leerPrincipal, leerTarjeta, nombreCorto, nombreEstado, seEncarga,
 } from './datos';
+import { disparar } from './encargo';
 
 const DUENO = 'Dani';
 type Paso = { texto: string; deshacer: () => Promise<void> };
 export type Conexion = 'abriendo' | 'lista' | 'tarda' | 'sin-base' | 'cortada';
+
+/** Cómo va el encargo de una tarjeta en esta pantalla. Con «sin-apuntar» el agente ha arrancado, pero no se pudo guardar. */
+export type Encargo = { fase: 'llamando' | 'fallo' | 'duda' | 'sin-apuntar'; texto: string; enlace?: string };
 
 /** Aviso que se enseña tal cual. */
 class Aviso extends Error {}
@@ -39,6 +43,16 @@ export function useAlmacen() {
   // Mientras se guarda un arrastre, la tarjeta ya se ve en su columna nueva.
   const [moviendo, setMoviendo] = useState<Record<string, Estado>>({});
   const cola = useRef<Promise<unknown>>(Promise.resolve());
+  // undefined: aún no se sabe; null: esta vista no puede usar conectores.
+  const [mcp, setMcp] = useState<Conectores | null | undefined>(undefined);
+  const [encargos, setEncargos] = useState<Record<string, Encargo>>({});
+  const llamando = useRef(new Set<string>());
+  const [ahora, setAhora] = useState(Date.now);
+
+  useEffect(() => {
+    const cada = setInterval(() => setAhora(Date.now()), 20_000);
+    return () => clearInterval(cada);
+  }, []);
 
   useEffect(() => {
     let vivo = true;
@@ -60,6 +74,7 @@ export function useAlmacen() {
         base.doc('estado/principal').onSnapshot((s) => setPrincipal(s.exists ? leerPrincipal(s.data() ?? {}) : null), cae),
       );
       setDb(base);
+      void (window.claude?.use('mcp').catch(() => null) ?? Promise.resolve(null)).then((m) => { if (vivo) setMcp(m); });
       const usuario = (await window.claude?.use('user').catch(() => null)) ?? null;
       if (vivo && (await usuario?.isOwner().catch(() => null))) setQuien(DUENO);
     })();
@@ -169,6 +184,44 @@ export function useAlmacen() {
         await cambiar(t.id, { estado }, `«${t.titulo}» pasa a ${nombreEstado(estado)}`, `Pasa de ${nombreEstado(t.estado)} a ${nombreEstado(estado)}.`);
         setMoviendo(({ [t.id]: _, ...resto }) => resto);
       },
+      /** Llama a la tarea una sola vez y, solo si arranca, lo apunta en la tarjeta. */
+      encargar: async (t: Tarjeta): Promise<void> => {
+        if (!mcp || llamando.current.has(t.id)) return;
+        llamando.current.add(t.id);
+        const pon = (e: Encargo | null): void =>
+          setEncargos(({ [t.id]: _, ...resto }) => (e ? { ...resto, [t.id]: e } : resto));
+        pon({ fase: 'llamando', texto: 'Encargando…' });
+        try {
+          // Primero acaba lo que se esté guardando; luego se mira la tarjeta tal como está ahora.
+          const hoy = (await enCola(() => leer(t.id)))?.tarjeta;
+          if (!hoy) throw new Aviso('No se ha encargado: la tarjeta ya no existe.');
+          if (!seEncarga(hoy.estado)) throw new Aviso(`No se ha encargado: la tarjeta está en «${nombreEstado(hoy.estado)}».`);
+          if (encargadaHasta(hoy, Date.now())) throw new Aviso('No se ha encargado: ya se encargó hace menos de media hora.');
+          const r = await disparar(mcp, t.id);
+          if (r.fase !== 'arranca') return pon(r);
+          const f = new Date().toISOString();
+          try {
+            await enCola(async () => {
+              const antes = await leer(t.id);
+              if (!antes) throw new Aviso('La tarjeta ya no existe.');
+              await ref(t.id).update({
+                // Si el agente ha sido más rápido y ya la tiene en curso, se queda ahí.
+                ...(antes.tarjeta.estado === 'curso' ? {} : { estado: 'hacer' }),
+                encargada: f, enlace: r.sesion, tocado: f,
+                novedades: [...antes.tarjeta.novedades, { f, q: quien, t: 'Encargada a un agente.' }],
+              });
+            });
+            pon(null);
+            toast(`Encargada «${hoy.titulo}»`);
+          } catch {
+            pon({ fase: 'sin-apuntar', texto: 'El agente ha arrancado, pero no se ha podido apuntar en la tarjeta. No la encargues otra vez.', enlace: r.sesion });
+          }
+        } catch (e) {
+          pon({ fase: 'fallo', texto: e instanceof Aviso ? e.message : 'No se ha encargado: no se ha podido leer la tarjeta.' });
+        } finally {
+          llamando.current.delete(t.id);
+        }
+      },
       anotar: (t: Tarjeta, nota: string) => cambiar(t.id, {}, 'Novedad apuntada', nota),
       borrar: (t: Tarjeta) =>
         intenta(async () => {
@@ -182,7 +235,7 @@ export function useAlmacen() {
           return true;
         }),
     };
-  }, [db, quien, enCola, deshacer]);
+  }, [db, mcp, quien, enCola, deshacer]);
 
   const vistas = useMemo(
     () =>
@@ -191,6 +244,6 @@ export function useAlmacen() {
         .sort((a, b) => b.tocado.localeCompare(a.tocado)),
     [tarjetas, moviendo],
   );
-  return { conexion, tarjetas: vistas, areas, principal, acciones, deshacer, ultimo: pila.at(-1)?.texto ?? null };
+  return { conexion, ahora, mcp, encargos, tarjetas: vistas, areas, principal, acciones, deshacer, ultimo: pila.at(-1)?.texto ?? null };
 }
 export type Almacen = ReturnType<typeof useAlmacen>;

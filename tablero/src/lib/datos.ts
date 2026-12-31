@@ -26,7 +26,19 @@ export type Campos = {
   sesion: string;
   enlace: string;
 };
-export type Tarjeta = Campos & { id: string; creado: string; tocado: string; novedades: Novedad[] };
+export const TIPOS_ADJUNTO = ['imagen', 'video', 'archivo'] as const;
+export type Adjunto = { id: string; tipo: (typeof TIPOS_ADJUNTO)[number]; nombre: string };
+export type Tarjeta = Campos & {
+  id: string;
+  creado: string;
+  tocado: string;
+  novedades: Novedad[];
+  /** Qué se hizo, qué se comprobó y qué falta. Lo escribe el agente al terminar. */
+  resumen: string;
+  adjuntos: Adjunto[];
+  /** Cuándo se pulsó «Encargar a un agente» por última vez. */
+  encargada: string;
+};
 export type Area = { id: string; nombre: string; hay: string[]; falta: string[]; orden: number };
 export type Principal = { rama: string; entradas: { f: string; t: string }[] };
 
@@ -54,6 +66,11 @@ export function leerTarjeta(id: string, d: Crudo): Tarjeta {
     creado: texto(d.creado),
     tocado: texto(d.tocado),
     novedades: lista(d.novedades).map((n) => ({ f: texto(n.f), q: texto(n.q), t: texto(n.t) })),
+    resumen: texto(d.resumen),
+    adjuntos: lista(d.adjuntos)
+      .map((a) => ({ id: texto(a.id), tipo: TIPOS_ADJUNTO.find((t) => t === a.tipo) ?? 'archivo', nombre: texto(a.nombre) }))
+      .filter((a) => /^[\w-]+$/.test(a.id)),
+    encargada: texto(d.encargada),
   };
 }
 export const leerArea = (id: string, d: Crudo): Area => ({
@@ -90,9 +107,23 @@ export function parada(t: Tarjeta, ahora: number): number | null {
   return dias > 2 ? Math.floor(dias) : null;
 }
 
+export const rutaAdjunto = (a: Adjunto): string => `/_blob/${a.id}`;
+
+/** Media hora de margen para que el agente arranque y ponga la tarjeta en curso. */
+const MARGEN = 30 * 60_000;
+/** Hasta cuándo no se puede volver a encargar, o null si ya se puede. */
+export function encargadaHasta(t: Tarjeta, ahora: number): number | null {
+  const fin = momento(t.encargada) + MARGEN;
+  // Una fecha muy adelantada es un error, no un encargo.
+  return fin > ahora && fin - ahora < 2 * MARGEN ? fin : null;
+}
+const reloj = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' });
+export const hora = (m: number): string => reloj.format(m);
+export const seEncarga = (e: Estado): boolean => e === 'ideas' || e === 'hacer' || e === 'revisar';
+
 export const plano = (s: string): string => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 export function coincide(t: Tarjeta, busca: string): boolean {
-  const donde = plano([t.titulo, t.texto, t.rama, t.sesion, t.id, ...t.novedades.map((n) => n.t)].join(' '));
+  const donde = plano([t.titulo, t.texto, t.rama, t.sesion, t.id, t.resumen, ...t.adjuntos.map((a) => a.nombre), ...t.novedades.map((n) => n.t)].join(' '));
   return plano(busca).split(/\s+/).every((p) => donde.includes(p));
 }
 export const nombreCorto = (titulo: string): string =>

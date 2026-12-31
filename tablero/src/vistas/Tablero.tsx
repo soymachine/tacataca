@@ -2,12 +2,12 @@ import { useMemo, useRef, useState } from 'react';
 import {
   DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core';
-import { AlarmClock, CornerDownRight, GitBranch, GitFork, Search, UserRound, X } from 'lucide-react';
+import { AlarmClock, Bot, CornerDownRight, GitBranch, GitFork, Paperclip, Search, UserRound, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Almacen } from '@/lib/almacen';
-import { ESTADOS, type Estado, TIPOS, type Tarjeta, coincide, nombreEstado, parada } from '@/lib/datos';
+import { ESTADOS, type Estado, TIPOS, type Tarjeta, coincide, encargadaHasta, nombreEstado, parada, rutaAdjunto } from '@/lib/datos';
 import { cn } from 'cn';
 import { Elegir } from './Elegir';
 
@@ -27,9 +27,10 @@ const ANUNCIOS = {
   onDragCancel: () => 'Movimiento cancelado.',
 };
 
-type Datos = { tarjeta: Tarjeta; area: string; madre: string; hijas: number; dias: number | null };
+type Datos = { tarjeta: Tarjeta; area: string; madre: string; hijas: number; dias: number | null; encargada: boolean };
 
-function Cuerpo({ tarjeta: t, area, madre, hijas, dias }: Datos) {
+function Cuerpo({ tarjeta: t, area, madre, hijas, dias, encargada }: Datos) {
+  const imagen = t.adjuntos.find((a) => a.tipo === 'imagen');
   const linea = 'flex items-start gap-1.5 [&_svg]:mt-0.5 [&_svg]:size-3.5 [&_svg]:shrink-0';
   return (
     <>
@@ -43,7 +44,20 @@ function Cuerpo({ tarjeta: t, area, madre, hijas, dias }: Datos) {
           <AlarmClock className="size-4 shrink-0" /> {dias} días sin novedades
         </p>
       )}
+      {encargada && (
+        <p className="mt-1.5 flex items-center gap-1.5 text-sm font-extrabold">
+          <Bot className="size-4 shrink-0" /> Encargada a un agente
+        </p>
+      )}
+      {imagen && (
+        <img
+          src={rutaAdjunto(imagen)} alt="" loading="lazy" draggable={false}
+          className="pointer-events-none mt-2 h-28 w-full rounded-md border bg-muted object-cover"
+          onError={(e) => { e.currentTarget.hidden = true; }}
+        />
+      )}
       <div className="mt-2 grid gap-1 text-xs text-muted-foreground empty:hidden">
+        {t.adjuntos.length > 0 && <span className={linea}><Paperclip />{t.adjuntos.length === 1 ? '1 adjunto' : `${t.adjuntos.length} adjuntos`}</span>}
         {t.sesion && <span className={linea}><UserRound /><span className="break-words">{t.sesion}</span></span>}
         {t.rama && <span className={linea}><GitBranch /><span className="break-all">{t.rama}</span></span>}
         {madre && <span className={linea}><CornerDownRight /><span className="break-words">Sale de «{madre}»</span></span>}
@@ -97,7 +111,7 @@ function Columna({ id, nombre, children, total }: { id: Estado; nombre: string; 
 export function Tablero({ almacen, filtros, setFiltros, abrir }: {
   almacen: Almacen; filtros: Filtros; setFiltros: (f: Filtros) => void; abrir: (id: string) => void;
 }) {
-  const { tarjetas, areas, acciones, conexion } = almacen;
+  const { tarjetas, areas, acciones, conexion, ahora } = almacen;
   const [cogida, setCogida] = useState<string | null>(null);
   const carril = useRef<HTMLDivElement>(null);
   const sensores = useSensors(
@@ -109,15 +123,15 @@ export function Tablero({ almacen, filtros, setFiltros, abrir }: {
     const porId = new Map(tarjetas.map((t) => [t.id, t]));
     const hijas = new Map<string, number>();
     for (const t of tarjetas) if (t.madre) hijas.set(t.madre, (hijas.get(t.madre) ?? 0) + 1);
-    const ahora = Date.now();
     return tarjetas.map((t): Datos => ({
       tarjeta: t,
       area: areas.find((a) => a.id === t.area)?.nombre ?? t.area,
       madre: t.madre && (porId.get(t.madre)?.titulo ?? `${t.madre} (borrada)`),
       hijas: hijas.get(t.id) ?? 0,
       dias: parada(t, ahora),
+      encargada: encargadaHasta(t, ahora) !== null,
     }));
-  }, [tarjetas, areas]);
+  }, [tarjetas, areas, ahora]);
   const { busca, area, tipo } = filtros;
   const vistas = todas.filter(
     ({ tarjeta: t }) => (!area || t.area === area) && (!tipo || t.tipo === tipo) && (!busca.trim() || coincide(t, busca.trim())),

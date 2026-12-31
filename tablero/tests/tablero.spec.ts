@@ -1,5 +1,5 @@
 import { type Locator, type Page, expect, test } from '@playwright/test';
-import { type Semilla, simular } from './base-simulada';
+import { type Semilla, type Tarea, simular } from './base-simulada';
 
 const hace = (dias: number): string => new Date(Date.now() - dias * 86_400_000).toISOString();
 const tarjeta = (d: Record<string, unknown>) => ({
@@ -16,8 +16,8 @@ const SEMILLA: Semilla = {
   'tarjetas/mapa': tarjeta({ titulo: 'El plano corta la racha', tipo: 'bug', estado: 'curso', novedades: [{ f: hace(1), q: 'Sesión B', t: 'Localizado.' }] }),
   'tarjetas/rara': { titulo: 'Solo título', estado: 'loquesea', area: 'perdida', novedades: 'mal' },
 };
-const abrir = async (page: Page, modo: 'bien' | 'sin-base' | 'falla' = 'bien', hash = ''): Promise<void> => {
-  await page.addInitScript(simular, { semilla: SEMILLA, modo });
+const abrir = async (page: Page, modo: 'bien' | 'sin-base' | 'falla' = 'bien', hash = '', tarea: Tarea = 'arranca'): Promise<void> => {
+  await page.addInitScript(simular, { semilla: SEMILLA, modo, tarea });
   await page.goto(`./${hash}`);
 };
 const col = (page: Page, id: string): Locator => page.locator(`[data-columna=${id}]`);
@@ -236,4 +236,130 @@ test('tema oscuro', async ({ page }) => {
   await abrir(page);
   await expect(tar(page, 'voces')).toBeAttached();
   await foto(page, 'oscuro');
+});
+
+const llamadas = (page: Page) => page.evaluate(() => (window as unknown as { __llamadas: unknown[] }).__llamadas);
+const encargar = async (page: Page): Promise<void> => {
+  await page.getByRole('button', { name: 'Encargar a un agente' }).click();
+  await page.getByRole('button', { name: 'Sí, encargar' }).click();
+};
+
+test('encargar: confirma, llama una vez, lo apunta y no deja repetir', async ({ page }) => {
+  await page.clock.install();
+  await abrir(page, 'bien', '#t-voces');
+  await page.getByRole('button', { name: 'Encargar a un agente' }).click();
+  await expect(page.getByRole('dialog')).toContainText('gasta uso de tu cuenta');
+  await foto(page, 'encargar-pregunta');
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  expect(await llamadas(page)).toHaveLength(0);
+  await encargar(page);
+  await page.clock.runFor(1000);
+  await expect(page.getByRole('dialog')).toContainText('Se podrá volver a encargar a las');
+  expect(await llamadas(page)).toEqual([
+    ['Claude Code Remote', 'fire_trigger', { trigger_id: expect.stringMatching(/^trig_/), text: 'Tarjeta: tarjetas/voces' }, { cache: false }],
+  ]);
+  const d = await leer(page, 'tarjetas/voces');
+  expect(d).toMatchObject({ estado: 'hacer', enlace: 'https://claude.ai/code/session_01Prueba', titulo: 'Voces con sílabas', area: 'sonido' });
+  expect(d.encargada).toBeTruthy();
+  expect(d.novedades).toHaveLength(2);
+  expect(d.novedades[1]).toMatchObject({ q: 'Dani', t: 'Encargada a un agente.' });
+  await expect(page.getByRole('button', { name: 'Encargar a un agente' })).toHaveCount(0);
+  await foto(page, 'encargada');
+  await page.keyboard.press('Escape');
+  await expect(col(page, 'hacer').locator('[data-tarjeta=voces]')).toContainText('Encargada a un agente');
+  await foto(page, 'encargada-tablero');
+  // A la media hora deja de estar reservada.
+  await page.clock.runFor(31 * 60_000);
+  await expect(tar(page, 'voces')).not.toContainText('Encargada');
+  await tar(page, 'voces').click();
+  await expect(page.getByRole('button', { name: 'Encargar a un agente' })).toBeEnabled();
+});
+
+test('encargar: solo donde toca y sin nada a medias', async ({ page }) => {
+  await abrir(page, 'bien', '#t-gestos');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Encargar a un agente' })).toHaveCount(0);
+  await page.goto('./#t-voces');
+  await page.getByLabel('Apuntar una novedad').fill('a medias');
+  await expect(page.getByRole('button', { name: 'Encargar a un agente' })).toBeDisabled();
+  await expect(page.getByRole('dialog')).toContainText('novedad sin apuntar');
+  await page.getByLabel('Apuntar una novedad').fill('');
+  await page.getByRole('button', { name: 'Encargar a un agente' }).click();
+  // Si otra sesión la coge mientras se confirma, no se llama.
+  await otra(page, 'tarjetas/voces', { encargada: new Date().toISOString() });
+  await expect(page.getByRole('button', { name: 'Sí, encargar' })).toHaveCount(0);
+  expect(await llamadas(page)).toHaveLength(0);
+});
+
+for (const [nombre, tarea, dice, enlace] of [
+  ['sin conectar', { code: 'server_not_connected', message: 'x' }, 'no está conectado en tu cuenta', null],
+  ['la tarea da error', { code: 'tool_error', message: 'trigger not found' }, 'trigger not found', null],
+  ['sin respuesta', { code: 'server_unavailable', message: 'x' }, 'No se sabe si el agente ha arrancado', /routines\/trig_/],
+  ['respuesta sin sesión', 'sin-sesion', 'No se sabe si el agente ha arrancado', /routines\/trig_/],
+] as [string, Tarea, string, RegExp | null][]) {
+  test(`encargar falla: ${nombre}`, async ({ page }) => {
+    await abrir(page, 'bien', '#t-voces', tarea);
+    await page.getByRole('button', { name: 'Encargar a un agente' }).waitFor();
+    const antes = await leer(page, 'tarjetas/voces');
+    await encargar(page);
+    await expect(page.getByRole('alert').filter({ hasText: dice })).toBeVisible();
+    if (enlace) await expect(page.getByRole('link', { name: 'Abrir la tarea' })).toHaveAttribute('href', enlace);
+    else await expect(page.getByRole('link', { name: 'Abrir la tarea' })).toHaveCount(0);
+    await page.waitForTimeout(600);
+    expect(await llamadas(page)).toHaveLength(1);
+    expect(await leer(page, 'tarjetas/voces')).toEqual(antes);
+    await foto(page, `encargar-${enlace ? 'duda' : 'fallo'}`);
+  });
+}
+
+test('encargar: arranca pero no se puede apuntar, o no hay conectores', async ({ page }) => {
+  await abrir(page, 'bien', '#t-voces', 'no-apunta');
+  await encargar(page);
+  await expect(page.getByRole('alert')).toContainText('no se ha podido apuntar');
+  await expect(page.getByRole('link', { name: 'Abrir su conversación' })).toHaveAttribute('href', 'https://claude.ai/code/session_01Prueba');
+  await expect(page.getByRole('button', { name: 'Encargar a un agente' })).toHaveCount(0);
+  const p2 = await page.context().newPage();
+  await abrir(p2, 'bien', '#t-voces', 'sin-conectores');
+  await expect(p2.getByRole('dialog')).toContainText('Aquí no se puede encargar');
+  await expect(p2.getByRole('button', { name: 'Encargar a un agente' })).toBeDisabled();
+});
+
+test('resumen y adjuntos: imagen que se amplía, vídeo y archivo', async ({ page }) => {
+  await page.route('**/_blob/*', (r) => {
+    const id = r.request().url().split('/').pop();
+    if (id === 'img1') return r.fulfill({ path: 'tests/adjuntos/imagen.jpg', contentType: 'image/jpeg' });
+    if (id === 'vid1') return r.fulfill({ path: 'tests/adjuntos/video.mp4', contentType: 'video/mp4' });
+    return r.fulfill({ status: 404 });
+  });
+  await abrir(page);
+  await expect(tar(page, 'voces')).toBeAttached();
+  await otra(page, 'tarjetas/voces', {
+    resumen: 'Hecho: las voces.\nComprobado: suenan.\nFalta: Borja.',
+    adjuntos: [
+      { id: 'vid1', tipo: 'video', nombre: 'Virtudes hablando' }, { id: 'img1', tipo: 'imagen', nombre: 'El plano' },
+      { id: 'doc1', tipo: 'archivo', nombre: 'Lista de sílabas' }, { id: 'roto', tipo: 'imagen', nombre: 'La que falta' }, { id: '../mal', tipo: 'imagen' },
+    ],
+  });
+  await expect(tar(page, 'voces')).toContainText('4 adjuntos');
+  await expect.poll(() => tar(page, 'voces').locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  await foto(page, 'adjuntos-tablero');
+  await tar(page, 'voces').click();
+  const ficha = page.getByRole('dialog');
+  await expect(ficha.getByRole('region', { name: 'Resumen' })).toContainText('Falta: Borja.');
+  await expect(ficha.locator('video')).toHaveAttribute('controls', '');
+  await expect.poll(() => ficha.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0);
+  await expect(ficha.getByRole('link', { name: 'Lista de sílabas' })).toHaveAttribute('href', '/_blob/doc1');
+  await expect(ficha).toContainText('No se ha podido cargar.');
+  await foto(page, 'adjuntos-ficha');
+  await page.getByRole('button', { name: 'Ampliar: El plano' }).click();
+  await expect(page.getByRole('dialog', { name: 'Imagen ampliada' }).locator('img')).toBeVisible();
+  await foto(page, 'adjuntos-grande');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Voces con sílabas' })).toBeVisible();
+  // Editar no se lleva por delante los campos nuevos.
+  await page.getByRole('button', { name: 'Editar' }).click();
+  await page.getByLabel('Título').fill('Voces');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect.poll(async () => (await leer(page, 'tarjetas/voces')).titulo).toBe('Voces');
+  expect((await leer(page, 'tarjetas/voces')).adjuntos).toHaveLength(5);
 });

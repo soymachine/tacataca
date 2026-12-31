@@ -6,7 +6,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { Almacen } from '@/lib/almacen';
 import { ESTADOS, type Estado, type Tarjeta, fecha, momento, parada } from '@/lib/datos';
+import { Adjuntos } from './Adjuntos';
 import { Elegir } from './Elegir';
+import { Encargar } from './Encargar';
 import { Tipo } from './Tablero';
 
 export function Ficha({ tarjeta: t, almacen, cerrar, abrir, editar, derivar }: {
@@ -16,7 +18,7 @@ export function Ficha({ tarjeta: t, almacen, cerrar, abrir, editar, derivar }: {
   const [nota, setNota] = useState('');
   const madre = tarjetas.find((x) => x.id === t.madre);
   const hijas = tarjetas.filter((x) => x.madre === t.id);
-  const dias = parada(t, Date.now());
+  const dias = parada(t, almacen.ahora);
   const novedades = [...t.novedades].sort((a, b) => (momento(b.f) || 0) - (momento(a.f) || 0));
   const enlace = (x: Tarjeta) => (
     <button key={x.id} type="button" className="block py-1 text-left font-bold underline underline-offset-4" onClick={() => abrir(x.id)}>{x.titulo}</button>
@@ -38,6 +40,13 @@ export function Ficha({ tarjeta: t, almacen, cerrar, abrir, editar, derivar }: {
         <DialogHeader className="text-left">
           <div className="flex"><Tipo tipo={t.tipo} /></div>
           <DialogTitle className="pr-6 text-2xl leading-tight font-extrabold text-pretty break-words">{t.titulo}</DialogTitle>
+          {t.resumen && (
+            <section aria-label="Resumen" className="rounded-lg bg-secondary/60 px-4 py-3">
+              <h3 className="font-extrabold">Resumen</h3>
+              <p className="break-words whitespace-pre-line">{t.resumen}</p>
+            </section>
+          )}
+          <Adjuntos adjuntos={t.adjuntos} />
           <DialogDescription className={t.texto ? 'text-base break-words whitespace-pre-line text-foreground' : 'text-base'}>{t.texto || 'Sin descripción.'}</DialogDescription>
         </DialogHeader>
         {dias !== null && (
@@ -49,6 +58,7 @@ export function Ficha({ tarjeta: t, almacen, cerrar, abrir, editar, derivar }: {
           <Button variant="outline" className="h-11" onClick={derivar}><GitFork /> Sacar otra de aquí</Button>
           <Button variant="ghost" className="h-11 text-aviso hover:text-aviso" onClick={() => { cerrar(); void acciones.borrar(t); }}><Trash2 /> Borrar</Button>
         </div>
+        <Encargar key={t.id} tarjeta={t} almacen={almacen} aMedias={Boolean(nota.trim())} />
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1.5">
           {datos.filter(([, v]) => v).map(([k, v]) => (
             <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="break-words">{v}</dd></div>

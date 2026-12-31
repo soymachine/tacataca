@@ -108,8 +108,8 @@ export function App({ recuerdo }: { recuerdo: Recuerdo | null }) {
           cerrar={() => ir('tablero')}
           abrir={(id) => ir(`t-${id}`)}
           editar={() => {
-            const { id, creado: _c, tocado: _t, novedades: _n, ...campos } = abierta;
-            setBorrador({ id, campos });
+            const { id, titulo, texto, tipo, estado, area, madre, rama, sesion, enlace } = abierta;
+            setBorrador({ id, campos: { titulo, texto, tipo, estado, area, madre, rama, sesion, enlace } });
           }}
           derivar={() => nueva({ madre: abierta.id, area: abierta.area })}
         />
