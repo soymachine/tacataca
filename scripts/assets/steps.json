@@ -1,9 +1,10 @@
 {
   "count": 10,
   "seed": 84,
-  "seconds": [0.17, 0.27],
-  "scuffHz": [650, 1200],
-  "thudHz": [180, 300],
-  "thudMix": [0.25, 0.55],
-  "scuffLevel": 0.16
+  "seconds": [0.15, 0.25],
+  "scuffHz": [2500, 4000],
+  "scuffLowCutHz": [350, 600],
+  "thudHz": [200, 320],
+  "thudMix": [0.12, 0.28],
+  "scuffLevel": 0.13
 }

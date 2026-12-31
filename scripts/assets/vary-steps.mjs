@@ -14,7 +14,7 @@ const RATE = 44100;
 const root = join(import.meta.dirname, '../..');
 const read = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
 const save = (path, data) => writeFileSync(join(root, path), JSON.stringify(data, null, 2) + '\n');
-const { count, seed, seconds, scuffHz, thudHz, thudMix, scuffLevel } = read('scripts/assets/steps.json');
+const { count, seed, seconds, scuffHz, scuffLowCutHz, thudHz, thudMix, scuffLevel } = read('scripts/assets/steps.json');
 
 let state = seed;
 const random = () => {
@@ -55,7 +55,7 @@ const sample = (x, at) => {
 const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', join(root, 'assets/source/paso.wav'), '-ac', '1', '-ar', String(RATE), '-f', 'f32le', '-']);
 const source = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
 const envelope = scale(filter(source.map(Math.abs), 'low', 28).map((v) => Math.max(0, v)), 1);
-const body = scale(filter(filter(source, 'low', 320), 'high', 70), 1);
+const body = scale(filter(filter(source, 'low', 320), 'high', 110), 1);
 
 const files = [];
 for (let n = 1; n <= count; n++) {
@@ -67,7 +67,7 @@ for (let n = 1; n <= count; n++) {
 
   let noise = Float32Array.from({ length }, () => random() * 2 - 1);
   const top = between(scuffHz);
-  for (const [type, hz] of [['low', top], ['low', top * 1.3], ['high', 180]]) noise = filter(noise, type, hz);
+  for (const [type, hz] of [['low', top], ['high', between(scuffLowCutHz)]]) noise = filter(noise, type, hz);
   // Fieltro irregular: el roce no es continuo.
   const grain = scale(filter(Float32Array.from({ length }, () => random()), 'low', between([25, 60])), 1);
   const scuff = scale(noise.map((v, i) => v * sample(envelope, at(i)) * (0.35 + 0.65 * grain[i])), 1);
