@@ -22,11 +22,22 @@ async function set(page: Page, change: { axes?: number[]; button?: number; down?
   }, change);
 }
 
+/** Espera turnos de temporizador, no ms: con render por software un fotograma puede durar más que una pulsación. */
+const ticks = (page: Page): Promise<void> =>
+  page.evaluate(() => new Promise<void>((done) => {
+    let left = 12;
+    const id = window.setInterval(() => {
+      if (--left > 0) return;
+      window.clearInterval(id);
+      done();
+    }, 4);
+  }));
+
 const press = async (page: Page, button: number): Promise<void> => {
   await set(page, { button, down: true });
-  await page.waitForTimeout(60);
+  await ticks(page);
   await set(page, { button, down: false });
-  await page.waitForTimeout(60);
+  await ticks(page);
 };
 const until = (page: Page, condition: () => boolean) => page.waitForFunction(condition, null, { polling: 16, timeout: 20_000 });
 
