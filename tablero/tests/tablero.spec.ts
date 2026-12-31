@@ -79,6 +79,7 @@ test('enseña columnas, datos de las tarjetas y avisos', async ({ page }) => {
   await expect(tar(page, 'voces')).not.toContainText('sin novedades');
   await expect(col(page, 'ideas').locator('[data-tarjeta=rara]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(page.getByRole('link', { name: 'Probar el juego' })).toHaveAttribute('href', 'https://soymachine.github.io/tacataca/');
   await foto(page, 'tablero');
   expect(errores).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Undo2 } from 'lucide-react';
+import { Gamepad2, Plus, Undo2 } from 'lucide-react';
 import { Toaster } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -19,6 +19,7 @@ const AVISOS: Partial<Record<Conexion, string>> = {
   'sin-base': 'Aquí no se puede llegar a los datos del tablero. Ábrelo en claude.ai con tu sesión iniciada.',
   cortada: 'Se ha cortado la conexión con los datos. Vuelve a abrir el tablero para seguir.',
 };
+const JUEGO = 'https://soymachine.github.io/tacataca/';
 const enHash = (): string => decodeURIComponent(location.hash.slice(1));
 
 export function App({ recuerdo }: { recuerdo: Recuerdo | null }) {
@@ -83,6 +84,9 @@ export function App({ recuerdo }: { recuerdo: Recuerdo | null }) {
           </Button>
           <Button className="h-11 bg-mostaza text-base font-extrabold text-[#1d3b33] hover:bg-[#ffc94f]" disabled={conexion !== 'lista'} onClick={() => nueva()}>
             <Plus /> <span>Nueva<span className="max-sm:sr-only"> tarjeta</span></span>
+          </Button>
+          <Button asChild variant="outline" className="size-11 border-[#fbf3dc]/60 bg-transparent p-0 hover:bg-white/15 hover:text-[#fbf3dc] dark:border-[#fbf3dc]/60 dark:bg-transparent dark:hover:bg-white/15">
+            <a href={JUEGO} target="_blank" rel="noreferrer" aria-label="Probar el juego" title="Probar el juego"><Gamepad2 className="size-5" /></a>
           </Button>
         </div>
       </header>
