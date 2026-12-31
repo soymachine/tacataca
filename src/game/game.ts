@@ -5,7 +5,7 @@ import { applyCollision, createGame, hasWalker, isRushing, isTurbo, reachBathroo
 import { Rng } from '../core/rng';
 import type { GameEvent, PlayerInput, Vec2 } from '../core/types';
 import { areaAt, hallwayLevel, mondayLevel, surfaceAt, wayThrough, zoneAt, type Level } from '../data/level';
-import { Hud, type Goals, type ScreenPoint } from '../ui/hud';
+import { Hud, type Goals, type ScreenPoint, type Speaker } from '../ui/hud';
 import { lines, pronounce, t } from '../ui/i18n';
 import { loadTuning, TuningPanel } from '../ui/panel';
 import type { Screens } from '../ui/screens';
@@ -46,7 +46,9 @@ const CLOSEUP_DIR = new THREE.Vector3(0.45, 0.04, 0.9).normalize();
 const DUEL_DISTANCE = 8.4;
 /** Cuánto baja el punto de mira para que las réplicas no los tapen. */
 const DUEL_LOOK_Y = 0.35;
-const DUEL_DIR = new THREE.Vector3(0.5, 0.55, 0.95).normalize();
+/** Cuánto se aparta la cámara de la línea entre los dos, para que él no la tape a ella. */
+const DUEL_ASIDE = 0.75;
+const DUEL_HEIGHT = 0.42;
 
 interface Transform {
   p: THREE.Vector3;
@@ -364,7 +366,7 @@ export class Game {
         case 'caught':
           audio?.play('fallo', { gain: 0.8, rate: 0.8 });
           this.hud.hush();
-          this.hud.talk('nurse', this.chatter.pick(lines('say.caught')), this.time, holdSeconds(s, this.tuning));
+          this.talk('nurse', this.chatter.pick(lines('say.caught')), holdSeconds(s, this.tuning));
           break;
         case 'released':
           this.say('say.released');
@@ -373,7 +375,7 @@ export class Game {
           const texts = lines(`duel.${e.insult}` as 'duel.0');
           this.hud.hush();
           audio?.play('fallo', { gain: 0.5, rate: 1.4 });
-          this.hud.talk('virtudes', texts[0] ?? '', this.time, this.tuning.duelSeconds);
+          this.talk('virtudes', texts[0] ?? '', this.tuning.duelSeconds);
           this.hud.showDuel((s.virtudes?.duel?.order ?? []).map((i) => texts[i + 1] ?? ''));
           break;
         }
@@ -383,10 +385,10 @@ export class Game {
           this.hud.showDuel(null);
           if (text) {
             // Con la de caballo la intención es lo que cuenta.
-            this.hud.say(s.denture === 'horse' ? this.chatter.pick(lines('say.horse')) : pronounce(text, s.denture), this.time, this.tuning.duelReactSeconds + 0.6);
+            this.speak(s.denture === 'horse' ? this.chatter.pick(lines('say.horse')) : pronounce(text, s.denture), this.tuning.duelReactSeconds + 0.6);
           }
           audio?.play(e.answer === 'good' ? 'tarea' : e.answer === 'dull' ? 'golpe' : 'fallo', { gain: 0.6 });
-          this.hud.talk('virtudes', this.chatter.pick(lines(s.denture === 'horse' && text ? 'say.duel.horse' : `say.duel.${e.answer}`)), this.time, this.tuning.duelReactSeconds + 1);
+          this.talk('virtudes', this.chatter.pick(lines(s.denture === 'horse' && text ? 'say.duel.horse' : `say.duel.${e.answer}`)), this.tuning.duelReactSeconds + 1);
           break;
         }
         case 'borjaComes':
@@ -394,22 +396,22 @@ export class Game {
           this.say('say.borjaComes');
           break;
         case 'borjaSearches':
-          this.hud.talk('borja', this.chatter.pick(lines('say.borja.searches')), this.time, 3.5);
+          this.talk('borja', this.chatter.pick(lines('say.borja.searches')), 3.5);
           break;
         case 'borjaChases':
-          this.hud.talk('borja', this.chatter.pick(lines('say.borja.chases')), this.time);
+          this.talk('borja', this.chatter.pick(lines('say.borja.chases')));
           break;
         case 'borjaLeaves':
-          this.hud.talk('borja', this.chatter.pick(lines('say.borja.leaves')), this.time);
+          this.talk('borja', this.chatter.pick(lines('say.borja.leaves')));
           break;
         case 'borjaCaught':
           audio?.play('tarea', { gain: 0.7 });
-          this.hud.talk('borja', this.chatter.pick(lines(e.scared ? 'say.borja.scared' : 'say.borja.caught')), this.time, 3);
+          this.talk('borja', this.chatter.pick(lines(e.scared ? 'say.borja.scared' : 'say.borja.caught')), 3);
           this.later = { key: 'say.borjaCaught', at: this.time + 1.8 };
           break;
         case 'goldStolen':
           audio?.play('taponazo');
-          this.hud.talk('borja', this.chatter.pick(lines('say.borja.stole')), this.time, 3);
+          this.talk('borja', this.chatter.pick(lines('say.borja.stole')), 3);
           this.later = { key: 'say.goldStolen', at: this.time + 1.2 };
           break;
         case 'accident':
@@ -454,7 +456,18 @@ export class Game {
   private say(key: Parameters<typeof lines>[0]): void {
     const { denture } = this.state;
     const text = this.chatter.pick(lines(denture === 'horse' ? 'say.horse' : key));
-    this.hud.say(pronounce(text, denture), this.time);
+    this.speak(pronounce(text, denture));
+  }
+
+  /** Habla Eusebio: bocadillo y boca. */
+  private speak(text: string, seconds = 1.8): void {
+    this.hud.say(text, this.time, seconds);
+    this.eusebio.voice.say(text, this.time, seconds);
+  }
+
+  private talk(who: Speaker, text: string, seconds = 2.4): void {
+    this.hud.talk(who, text, this.time, seconds);
+    this.residents.say(who, text, this.time, seconds);
   }
 
   private startFall(dir: Vec2): void {
@@ -594,7 +607,7 @@ export class Game {
       const ease = 1 - Math.exp(-dt * 5);
       this.focus.lerp(new THREE.Vector3((x + v.x) / 2, DUEL_LOOK_Y, (z + v.z) / 2), ease);
       this.cameraDistance += (DUEL_DISTANCE - this.cameraDistance) * ease;
-      this.camera.position.copy(this.focus).addScaledVector(DUEL_DIR, this.cameraDistance);
+      this.camera.position.copy(this.focus).addScaledVector(duelView(v, { x, z }), this.cameraDistance);
       this.camera.lookAt(this.focus);
       return;
     }
@@ -687,6 +700,13 @@ export class Game {
       },
     });
   }
+}
+
+/** Desde dónde se mira la discusión: a ella de cara y a él de espaldas, siempre desde el pasillo. */
+function duelView(her: Vec2, him: Vec2): THREE.Vector3 {
+  const line = Math.atan2(him.z - her.z, him.x - her.x);
+  const angle = THREE.MathUtils.clamp(line + (him.x > her.x ? DUEL_ASIDE : -DUEL_ASIDE), Math.PI * 0.25, Math.PI * 0.75);
+  return new THREE.Vector3(Math.cos(angle), DUEL_HEIGHT, Math.sin(angle)).normalize();
 }
 
 function newTransform(): Transform {

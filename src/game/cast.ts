@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Face, FACES, Voice } from './face';
 import { lean, plainTexture, Rig, SIDES, SPINE, type Side } from './rig';
 
 /** La misma escala que Eusebio, para que las alturas cuadren. */
@@ -10,7 +11,7 @@ export type Cast = Record<(typeof NAMES)[number], Puppet>;
 
 export async function loadCast(): Promise<Cast> {
   const loader = new GLTFLoader();
-  const puppets = await Promise.all(NAMES.map(async (name) => new Puppet((await loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`)).scene)));
+  const puppets = await Promise.all(NAMES.map(async (name) => new Puppet((await loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`)).scene, name)));
   return Object.fromEntries(NAMES.map((name, i) => [name, puppets[i]])) as Cast;
 }
 
@@ -27,9 +28,11 @@ export interface Torso {
 export class Puppet {
   readonly view = new THREE.Group();
   readonly rig: Rig;
+  readonly face: Face;
+  readonly voice = new Voice();
   private readonly model: THREE.Object3D;
 
-  constructor(model: THREE.Object3D) {
+  constructor(model: THREE.Object3D, name: keyof typeof FACES) {
     this.model = model;
     model.rotation.y = Math.PI / 2;
     model.scale.setScalar(SCALE);
@@ -41,6 +44,7 @@ export class Puppet {
       plainTexture(o);
     });
     this.rig = new Rig(this.view, model);
+    this.face = new Face(model, this.bone('Head'), FACES[name]);
   }
 
   torso({ pitch = 0, roll = 0, yaw = 0, headPitch = 0, headYaw = 0, headRoll = 0 }: Torso): void {
@@ -105,12 +109,16 @@ export class Puppet {
 
   /** Cuelga algo de un hueso, colocado en metros respecto a él. */
   attach(bone: string, object: THREE.Object3D, offset: [number, number, number]): void {
-    const holder = findBone(this.model, bone);
-    if (!holder) throw new Error(`Falta el hueso ${bone}`);
     object.position.copy(this.rig.rest(bone)).add(new THREE.Vector3(...offset));
     this.view.add(object);
     this.view.updateMatrixWorld(true);
-    holder.attach(object);
+    this.bone(bone).attach(object);
+  }
+
+  private bone(name: string): THREE.Object3D {
+    const found = findBone(this.model, name);
+    if (!found) throw new Error(`Falta el hueso ${name}`);
+    return found;
   }
 }
 

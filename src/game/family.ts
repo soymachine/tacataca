@@ -43,6 +43,10 @@ export class VirtudesView {
     this.group.add(puppet.view, this.knitting);
   }
 
+  say(text: string, now: number, seconds: number): void {
+    this.puppet.voice.say(text, now, seconds);
+  }
+
   head(target: THREE.Vector3): THREE.Vector3 {
     return target.copy(this.group.position).add(new THREE.Vector3(0, 1.72, 0));
   }
@@ -67,6 +71,9 @@ export class VirtudesView {
       headPitch: angry ? 0.05 * Math.sin(time * 11) : 0.12,
       headRoll: angry ? 0.07 * Math.sin(time * 8) : 0.04 * Math.sin(time * 1.4),
     });
+    // Si le contestan bien, se le van las cejas arriba.
+    const beaten = v.duel?.answer === 'good';
+    this.puppet.face.show({ open: this.puppet.voice.open(time), angry: angry && !beaten ? 1 : 0, up: beaten ? 1 : 0 });
     for (const [side, sign] of SIDES) {
       const accusing = angry && (sign > 0 ? this.look <= 0 : this.look > 0);
       if (accusing) {
@@ -107,6 +114,10 @@ export class BorjaView {
     this.group.add(this.gold);
   }
 
+  say(text: string, now: number, seconds: number): void {
+    this.puppet.voice.say(text, now, seconds);
+  }
+
   head(target: THREE.Vector3): THREE.Vector3 {
     return target.copy(this.group.position).add(new THREE.Vector3(0, 2.5, 0));
   }
@@ -137,6 +148,8 @@ export class BorjaView {
       headPitch: searching ? 0.25 : -0.05,
     });
     puppet.walk(cycle, searching ? 0 : 0.26, 0.12);
+    const scared = b.mode === 'leaving' && !b.gold;
+    puppet.face.show({ open: puppet.voice.open(time), angry: chasing ? 1 : b.gold ? 0.6 : 0, up: scared ? 1 : searching ? Math.max(0, Math.sin(time * 1.1)) ** 6 : 0 });
     for (const [side, sign] of SIDES) {
       if (searching) puppet.arm(side, sign, [0.36 + 0.07 * Math.sin(time * 13 + sign * 1.5), -0.12 + 0.12 * Math.sin(time * 13 + sign * 1.5), -0.02], [1, -0.2, 0], [0, -1, 0], 0.4);
       else if (chasing) puppet.arm(side, sign, [0.42, 0.02 + 0.05 * Math.sin(time * 9 + sign), 0], [1, 0.15, 0], [0, -1, 0], 0.35 + 0.3 * Math.sin(time * 9));
@@ -161,6 +174,10 @@ export class NurseView {
     this.sight = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
     this.sight.rotation.x = -Math.PI / 2;
     this.sight.position.y = 0.045;
+  }
+
+  say(text: string, now: number, seconds: number): void {
+    this.puppet.voice.say(text, now, seconds);
   }
 
   head(target: THREE.Vector3): THREE.Vector3 {
@@ -190,6 +207,7 @@ export class NurseView {
       headPitch: n.holding ? 0.12 + 0.05 * Math.sin(time * 9) : 0,
       headRoll: n.holding ? 0.06 * Math.sin(time * 7) : 0,
     });
+    puppet.face.show({ open: puppet.voice.open(time), angry: n.holding ? 1 : n.suspicion, up: n.calm > 0 && !n.holding ? 0.6 : 0 });
     puppet.walk(n.holding ? 0 : cycle, n.holding ? 0 : 0.2, 0.08);
     for (const [side, sign] of SIDES) {
       if (n.holding && sign > 0) puppet.point(side, sign, [0.32, 0.12 + 0.07 * Math.sin(time * 14), -0.02], [0.9, 0.5, 0]);

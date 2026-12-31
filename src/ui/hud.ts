@@ -152,7 +152,7 @@ export class Hud {
     this.rescue.classList.remove('show');
   }
 
-  say(text: string, time: number, seconds = 1.8): void {
+  say(text: string, time: number, seconds: number): void {
     this.speech.textContent = text;
     this.speech.classList.remove('show');
     void this.speech.offsetWidth; // Reinicia la animación de entrada.
@@ -160,7 +160,7 @@ export class Hud {
     this.speechUntil = time + seconds;
   }
 
-  talk(who: Speaker, text: string, time: number, seconds = 2.4): void {
+  talk(who: Speaker, text: string, time: number, seconds: number): void {
     const v = this.voices[who];
     v.node.textContent = text;
     v.node.classList.remove('show');

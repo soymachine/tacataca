@@ -49,6 +49,11 @@ export class Residents {
     this.borja.update(s.borja, time);
   }
 
+  /** Mueve la boca lo que dure la frase. */
+  say(who: Speaker, text: string, now: number, seconds: number): void {
+    this[who].say(text, now, seconds);
+  }
+
   /** Encima de la cabeza de quien habla, para su bocadillo. */
   head(who: Speaker, target: THREE.Vector3): THREE.Vector3 {
     return this[who].head(target);

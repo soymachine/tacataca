@@ -4,6 +4,7 @@ import type { GameState } from '../core/player';
 import { hasWalker, isTurbo } from '../core/player';
 import type { Denture } from '../core/types';
 import type { RagdollPart } from './physics';
+import { Voice } from './face';
 import { FINGERS, lean, plainTexture, Rig, SIDES, SPINE, type Side } from './rig';
 import { buildMouth, type Mouth } from './teeth';
 import { buildCane, buildWalker, CANE_LENGTH, GRIP } from './walker';
@@ -69,6 +70,7 @@ export async function loadEusebio(): Promise<Eusebio> {
 export class Eusebio {
   readonly view = new THREE.Group();
   readonly walker = buildWalker();
+  readonly voice = new Voice();
   private readonly cane = buildCane();
   readonly parts: RagdollPart[];
   /** Sistema del personaje: x adelante. */
@@ -228,7 +230,7 @@ export class Eusebio {
     const chew = showing ? 0.35 + 0.35 * Math.sin(time * 11) : 0;
     // La enorme castañetea antes de salir volando.
     const rattle = s.dentureLoose > 0.4 ? s.dentureLoose * (0.5 + 0.5 * Math.sin(time * 45)) : 0;
-    const open = Math.min(1, scream + chew + rattle + seated * 0.35 + (fast ? 0.35 : 0) + urge * 0.35 * Math.abs(Math.sin(time * 9)));
+    const open = Math.min(1, scream + chew + rattle + seated * 0.35 + (fast ? 0.35 : 0) + this.voice.open(time) * 0.6 + urge * 0.35 * Math.abs(Math.sin(time * 9)));
     this.showMouth(s.denture, open, Math.max(scream, seated, urge * 0.6, showing ? 0.8 : 0));
   }
 
