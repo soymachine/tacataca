@@ -1,12 +1,14 @@
 import type { Tuning } from './tuning';
 import type { GameState } from './player';
 import { breakStreak } from './rhythm';
-import type { GameEvent, ItemType, Vec2 } from './types';
+import type { Denture, GameEvent, ItemType, Vec2 } from './types';
 
 /** Lo que hay en el pasillo además de muebles: objetos por coger y Remedios. */
 export interface WorldPlan {
   items: { type: ItemType; x: number; z: number }[];
   nurse: NursePlan | null;
+  /** Sitios donde puede aparecer el vaso con tu dentadura; vacío = ya la llevas puesta. */
+  dentureSpots: Vec2[];
 }
 
 export interface NursePlan {
@@ -17,6 +19,9 @@ export interface NursePlan {
 
 export interface Item extends Vec2 {
   type: ItemType;
+  denture?: Exclude<Denture, 'none'>;
+  /** Tirada por el suelo, sin vaso. */
+  loose?: boolean;
 }
 
 export interface Nurse extends Vec2 {
@@ -30,7 +35,7 @@ export interface Nurse extends Vec2 {
   holding: boolean;
 }
 
-export const EMPTY_WORLD: WorldPlan = { items: [], nurse: null };
+export const EMPTY_WORLD: WorldPlan = { items: [], nurse: null, dentureSpots: [] };
 
 export function createNurse(plan: NursePlan): Nurse {
   return { x: plan.x1, z: plan.z, facing: -1, plan, suspicion: 0, calm: 0, holding: false };
@@ -55,6 +60,15 @@ export function grab(s: GameState, at: Vec2, t: Tuning): GameEvent[] {
   const item = nearestItem(s, at, t);
   if (!item) return [];
   s.items.splice(s.items.indexOf(item), 1);
+  if (item.type === 'denture') {
+    const found = item.denture ?? 'own';
+    // La que llevabas se queda en el vaso.
+    if (s.denture !== 'none') s.items.push({ type: 'denture', denture: s.denture, x: item.x, z: item.z });
+    s.denture = found;
+    s.dentureLoose = 0;
+    breakStreak(s.rhythm);
+    return [{ type: 'grab', item: 'denture', denture: found }];
+  }
   if (item.type === 'diaper') {
     s.diaper = 'clean';
   } else {
@@ -65,6 +79,11 @@ export function grab(s: GameState, at: Vec2, t: Tuning): GameEvent[] {
     breakStreak(s.rhythm);
   }
   return [{ type: 'grab', item: item.type }];
+}
+
+/** Con la de caballo no te entiende y hay que repetírselo. */
+export function holdSeconds(s: GameState, t: Tuning): number {
+  return t.nurseHoldSeconds * (s.denture === 'horse' ? t.horseScolding : 1);
 }
 
 /** ¿Lo tiene delante y a la vista? */
@@ -88,8 +107,11 @@ export function stepNurse(s: GameState, at: Vec2, t: Tuning, dt: number): GameEv
 
   const distance = Math.hypot(at.x - n.x, at.z - n.z);
   const speed = Math.hypot(s.vel.x, s.vel.z);
-  const caught = n.calm === 0 && s.motion === 'upright' && speed > t.nurseSpeedLimit && nurseSees(n, at, t);
-  n.suspicion = Math.min(1, Math.max(0, n.suspicion + (caught ? dt : -dt) / t.nurseReact));
+  // La diminuta silba: corriendo te oye aunque esté de espaldas.
+  const caught = n.calm === 0 && s.motion === 'upright' && speed > t.nurseSpeedLimit && (nurseSees(n, at, t) || (s.denture === 'tiny' && distance < t.nurseSight));
+  // Sin dientes das pena, y tarda más en decidirse.
+  const react = t.nurseReact * (s.denture === 'none' ? t.toothlessPity : 1);
+  n.suspicion = Math.min(1, Math.max(0, n.suspicion + (caught ? dt : -dt) / react));
   if (n.suspicion >= 1) {
     n.suspicion = 0;
     n.holding = true;

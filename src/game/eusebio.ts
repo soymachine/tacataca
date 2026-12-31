@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { GameState } from '../core/player';
 import { hasWalker, isTurbo } from '../core/player';
+import type { Denture } from '../core/types';
 import type { RagdollPart } from './physics';
 import { Rig } from './rig';
+import { buildMouth, type Mouth } from './teeth';
 import { buildCane, buildWalker, CANE_LENGTH, GRIP } from './walker';
 
 /**
@@ -60,6 +62,8 @@ export interface PoseInput {
   time: number;
   /** 0 de pie, 1 sentado en el trono. */
   seated: number;
+  /** Primer plano: enseña los dientes. */
+  showing: boolean;
 }
 
 export async function loadEusebio(): Promise<Eusebio> {
@@ -76,7 +80,8 @@ export class Eusebio {
   private readonly root = new THREE.Group();
   private readonly walkerNode = new THREE.Object3D();
   private readonly rig: Rig;
-  private readonly mouth: (open: number, brows: number) => void;
+  private readonly face: (shape: FaceShape) => void;
+  private readonly mouths = new Map<Denture, Mouth>();
   private readonly stars = new THREE.Group();
   /** Giro que lleva «abajo» a la dirección de cada pieza en reposo. */
   private readonly aligned = new Map<string, THREE.Quaternion>();
@@ -88,7 +93,8 @@ export class Eusebio {
     this.root.add(model, this.walkerNode, this.cane);
     this.view.add(this.root, this.walker, this.stars);
     this.rig = new Rig(this.root, model);
-    this.mouth = prepareMesh(model);
+    this.face = prepareMesh(model);
+    this.addMouths(model);
 
     const starGeometry = new THREE.OctahedronGeometry(0.07);
     for (let i = 0; i < 4; i++) {
@@ -149,7 +155,7 @@ export class Eusebio {
     }
   }
 
-  private pose({ state: s, rushing, speed, beat, sinceTap, sinceRecover, time, seated }: PoseInput): void {
+  private pose({ state: s, rushing, speed, beat, sinceTap, sinceRecover, time, seated, showing }: PoseInput): void {
     const { rig } = this;
     rig.reset();
     const turbo = isTurbo(s);
@@ -224,7 +230,36 @@ export class Eusebio {
     }
 
     const scream = windmill || s.motion === 'fallen' ? 1 : 0;
-    this.mouth(Math.min(1, scream + seated * 0.35 + (fast ? 0.35 : 0) + urge * 0.35 * Math.abs(Math.sin(time * 9))), Math.max(scream, seated, urge * 0.6));
+    const chew = showing ? 0.35 + 0.35 * Math.sin(time * 11) : 0;
+    // La enorme castañetea antes de salir volando.
+    const rattle = s.dentureLoose > 0.4 ? s.dentureLoose * (0.5 + 0.5 * Math.sin(time * 45)) : 0;
+    const open = Math.min(1, scream + chew + rattle + seated * 0.35 + (fast ? 0.35 : 0) + urge * 0.35 * Math.abs(Math.sin(time * 9)));
+    this.showMouth(s.denture, open, Math.max(scream, seated, urge * 0.6, showing ? 0.8 : 0));
+  }
+
+  /** Las bocas cuelgan de la cabeza; solo se ve la de la dentadura puesta. */
+  private addMouths(model: THREE.Object3D): void {
+    const head = findBone(model, 'Head');
+    if (!head) throw new Error('Falta la cabeza');
+    for (const type of ['huge', 'tiny', 'horse', 'none'] as const) {
+      const mouth = buildMouth(type);
+      mouth.group.position.set(0, FACE.mouthY - 0.02, 0.135);
+      model.add(mouth.group);
+      model.updateMatrixWorld(true);
+      head.attach(mouth.group);
+      this.mouths.set(type, mouth);
+    }
+  }
+
+  private showMouth(denture: Denture, open: number, brows: number): void {
+    for (const [type, mouth] of this.mouths) {
+      mouth.group.visible = type === denture;
+      mouth.lower.position.y = -0.04 * open;
+      mouth.cavity.scale.y = 1 + 0.3 * open;
+      mouth.cavity.position.y = -0.018 * open;
+    }
+    const own = denture === 'own';
+    this.face({ open: own ? open : 0, brows, long: denture === 'horse' ? 1 : denture === 'huge' ? 0.7 : 0, sunk: denture === 'none' ? 1 : denture === 'tiny' ? 0.5 : 0 });
   }
 
   private poseLeg(side: Side, sign: number, s: GameState, m: { moving: number; fast: boolean; turbo: boolean; rushing: boolean; urge: number; time: number; seated: number }): void {
@@ -382,14 +417,30 @@ function basis(along: THREE.Vector3, facing: THREE.Vector3): THREE.Quaternion {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)));
 }
 
+interface FaceShape {
+  open: number;
+  brows: number;
+  long: number;
+  sunk: number;
+}
+
+function findBone(model: THREE.Object3D, name: string): THREE.Object3D | null {
+  let found: THREE.Object3D | null = null;
+  model.traverse((o) => {
+    if (o instanceof THREE.Bone && o.name.endsWith(name)) found = o;
+  });
+  return found;
+}
+
 /** Zona de la boca y las cejas en el modelo original (y arriba, z hacia la nariz). */
 const FACE = { mouthY: 1.1, jaw: 0.062, width: 0.1, browY: 1.34, front: 0.08 };
 
 /**
- * El modelo no trae gestos: se añaden dos deformaciones por código, boca abierta
- * y cejas arriba. Devuelve la función que las mueve.
+ * El modelo no trae gestos: se añaden deformaciones por código, dos de gesto
+ * (boca abierta, cejas) y dos de dentadura (mandíbula larga, boca hundida).
+ * Devuelve la función que las mueve.
  */
-function prepareMesh(model: THREE.Object3D): (open: number, brows: number) => void {
+function prepareMesh(model: THREE.Object3D): (shape: FaceShape) => void {
   const meshes: THREE.SkinnedMesh[] = [];
   model.traverse((o) => {
     if (o instanceof THREE.SkinnedMesh) meshes.push(o);
@@ -407,23 +458,30 @@ function prepareMesh(model: THREE.Object3D): (open: number, brows: number) => vo
     const at = m.geometry.getAttribute('position');
     const open = new Float32Array(at.count * 3);
     const brows = new Float32Array(at.count * 3);
+    const long = new Float32Array(at.count * 3);
+    const sunk = new Float32Array(at.count * 3);
     const bump = (d: number, size: number): number => Math.exp(-((d / size) ** 2));
     for (let i = 0; i < at.count; i++) {
       const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
       if (z < FACE.front || y < 0.98) continue;
+      // Mandíbula: baja y avanza cuanto más cerca de la barbilla.
+      const chin = THREE.MathUtils.smoothstep(FACE.mouthY + 0.03 - y, 0, 0.12) * THREE.MathUtils.smoothstep(z, FACE.front, FACE.front + 0.05);
+      long[i * 3 + 1] = -0.035 * chin;
+      long[i * 3 + 2] = 0.05 * chin;
+      sunk[i * 3 + 1] = 0.03 * chin;
+      sunk[i * 3 + 2] = -0.045 * bump(y - FACE.mouthY + 0.02, 0.035) * bump(x, 0.1) + 0.03 * chin * THREE.MathUtils.smoothstep(FACE.mouthY - 0.06 - y, 0, 0.04);
       const below = THREE.MathUtils.smoothstep(FACE.mouthY - y, 0, 0.03) * bump(Math.max(0, FACE.mouthY - 0.05 - y), 0.05);
       open[i * 3 + 1] = -FACE.jaw * below * bump(x, FACE.width);
       brows[i * 3 + 1] = 0.045 * bump(y - FACE.browY, 0.03) * THREE.MathUtils.smoothstep(z, 0.1, 0.13);
     }
     m.geometry.morphTargetsRelative = true;
-    m.geometry.morphAttributes.position = [new THREE.BufferAttribute(open, 3), new THREE.BufferAttribute(brows, 3)];
+    m.geometry.morphAttributes.position = [new THREE.BufferAttribute(open, 3), new THREE.BufferAttribute(brows, 3), new THREE.BufferAttribute(long, 3), new THREE.BufferAttribute(sunk, 3)];
     m.updateMorphTargets();
   }
-  return (open, brows) => {
+  return ({ open, brows, long, sunk }) => {
     for (const m of meshes) {
       if (!m.morphTargetInfluences) continue;
-      m.morphTargetInfluences[0] = open;
-      m.morphTargetInfluences[1] = brows;
+      m.morphTargetInfluences.splice(0, 4, open, brows, long, sunk);
     }
   };
 }

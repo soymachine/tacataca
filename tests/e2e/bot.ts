@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { GameState } from '../../src/core/player';
 import type { Tuning } from '../../src/core/tuning';
 import type { Level } from '../../src/data/level';
@@ -20,7 +20,7 @@ declare global {
   }
 }
 
-export async function open(page: Page, seed = 7): Promise<string[]> {
+export async function open(page: Page, seed = 7, options = { closeup: false }): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -29,6 +29,12 @@ export async function open(page: Page, seed = 7): Promise<string[]> {
   await page.locator('.how').waitFor();
   await page.keyboard.press('Enter');
   await page.locator('.title').waitFor({ state: 'hidden' });
+  if (!options.closeup) {
+    await expect(async () => {
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.hud.close')).toHaveCount(0, { timeout: 150 });
+    }).toPass();
+  }
   return errors;
 }
 

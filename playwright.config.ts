@@ -12,7 +12,8 @@ export default defineConfig({
   use: {
     // Bajo una subcarpeta, como en GitHub Pages: así se cazan las rutas absolutas.
     baseURL: 'http://localhost:4173/tacataca/',
-    viewport: { width: 960, height: 540 },
+    // Pequeña: sin tarjeta gráfica, los fotogramas largos se comen el margen del ritmo.
+    viewport: { width: 640, height: 360 },
     launchOptions: {
       ...(existsSync(systemChromium) ? { executablePath: systemChromium } : {}),
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],

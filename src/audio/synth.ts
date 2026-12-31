@@ -88,6 +88,13 @@ export function synthBank(ctx: BaseAudioContext) {
       const note = [440, 554, 659, 880][Math.min(3, Math.floor(t / 0.08))] ?? 880;
       return (0.4 * Math.sign(sine(note, t)) + 0.4 * sine(note * 2, t)) * decay(Math.max(0, t - 0.24), 8) * 0.6;
     }),
+    silbido: render(ctx, 0.2, (t, n) => (0.22 * sine(2100 + 1500 * t, t) + n * 0.03) * Math.sin(Math.PI * Math.min(1, t / 0.2))),
+    taponazo: render(ctx, 0.3, (t, n) => 1.1 * sine(180 + 420 * decay(t, 30), t) * decay(t, 22) + n * 0.5 * decay(t, 120)),
+    castanuela: render(ctx, 0.22, (t, n) => {
+      let v = 0;
+      for (const at of [0, 0.06, 0.12]) if (t >= at) v += (sine(1500, t - at) * 0.6 + n * 0.5) * decay(t - at, 90);
+      return v;
+    }, 41),
     charco: render(ctx, 1.6, (t, n) => 3 * charco(n, 0.3) * (0.5 + 0.5 * sine(11, t)) * Math.sin((Math.PI * t) / 1.6) * 0.5, 31),
   };
 }

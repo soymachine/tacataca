@@ -83,6 +83,17 @@ body[data-device=gamepad] .for-keyboard, body:not([data-device=gamepad]) .for-ga
 /* Remedios habla en su verde, para distinguirla de un vistazo. */
 .speech.nurse, .speech.nurse::after { background: #d9f4ee; }
 .diaper { margin-top: 6px; font-weight: 800; font-size: 14px; color: var(--cream); -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; }
+.teeth, .teeth-away { margin-top: 5px; font-weight: 800; font-size: 14px; color: var(--cream); -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; }
+.teeth-away { margin-top: 0; color: var(--mustard); }
+.teeth[data-loose=true] { color: #ff9d86; animation: shake .12s linear infinite; }
+.closeup { position: absolute; left: 6vw; bottom: 12vh; display: none; max-width: min(460px, 44vw); color: var(--cream); }
+.hud.close .closeup { display: grid; gap: 6px; animation: pop .3s cubic-bezier(.3, 1.5, .5, 1); }
+.hud.close > :not(.closeup) { visibility: hidden; }
+.closeup em { font-style: normal; font-weight: 800; }
+.closeup em[hidden] { display: none; }
+.closeup strong { font: 400 clamp(28px, 5vw, 46px)/1.05 var(--display); color: var(--mustard); }
+.closeup small { opacity: .75; }
+.closeup > * { -webkit-text-stroke: 5px var(--deep); paint-order: stroke fill; }
 .offer { position: absolute; display: none; align-items: center; gap: 8px; transform: translate(-50%, 16px); font: 400 17px var(--display); color: #fff; white-space: nowrap; -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; }
 .offer.show { display: flex; }
 .offer kbd { -webkit-text-stroke: 0; }

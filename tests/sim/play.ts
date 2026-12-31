@@ -1,4 +1,5 @@
 import { applyCollision, createGame, reachBathroom, step, tapWalker, type GameState } from '../../src/core/player';
+import { stepDenture } from '../../src/core/denture';
 import { stepNurse } from '../../src/core/world';
 import { Rng } from '../../src/core/rng';
 import type { Tuning } from '../../src/core/tuning';
@@ -24,7 +25,9 @@ export function play(seed: number, style: Style, t: Tuning, tapError = 0.03): { 
       tapAt = Math.round(beat) + 1 + ((noise.next() * 2 - 1) * tapError * t.bpm) / 60;
     }
     const props = physics.props.map(({ body, type }) => ({ type, ...body.translation() }));
-    step(s, decide({ state: s, position: at, props, length: level.length }, memory, style), surfaceAt(level, at), beat, t, DT);
+    const input = decide({ state: s, position: at, props, length: level.length }, memory, style);
+    stepDenture(s, input, at, level, t, DT);
+    step(s, input, surfaceAt(level, at), beat, t, DT);
     const { velocity, hardness } = physics.move(s.vel, DT);
     stepNurse(s, at, t, DT);
     physics.moveNurse(s.nurse);

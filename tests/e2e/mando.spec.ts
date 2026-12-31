@@ -47,6 +47,11 @@ test.beforeEach(async ({ page }) => {
   await page.locator('.how').waitFor();
   await press(page, 0);
   await page.locator('.title').waitFor({ state: 'hidden' });
+  // Otro botón se salta el primer plano de la dentadura.
+  await expect(async () => {
+    await press(page, 0);
+    await expect(page.locator('.hud.close')).toHaveCount(0, { timeout: 150 });
+  }).toPass();
 });
 
 test('stick, zona muerta, prisa con RT y salvarse con el stick contrario', async ({ page }) => {
@@ -75,6 +80,7 @@ test('Start reinicia y Select abre los ajustes', async ({ page }) => {
 });
 
 test('A a ritmo activa el modo tacataca, y mantenerlo pulsado no', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 225 });
   await page.evaluate(() => (window.__tacataca.tuning.beatWindow = 0.2));
   await set(page, { button: 0, down: true });
   await page.waitForTimeout(1500);

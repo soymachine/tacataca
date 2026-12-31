@@ -5,10 +5,11 @@ import { Rng } from '../core/rng';
 import type { GameEvent, PlayerInput, Vec2 } from '../core/types';
 import { level, surfaceAt } from '../data/level';
 import { Hud, type ScreenPoint } from '../ui/hud';
-import { lines } from '../ui/i18n';
+import { lines, pronounce } from '../ui/i18n';
 import { loadTuning, TuningPanel } from '../ui/panel';
 import type { Screens } from '../ui/screens';
-import { grab, nearestItem, stepNurse } from '../core/world';
+import { stepDenture } from '../core/denture';
+import { grab, holdSeconds, nearestItem, stepNurse } from '../core/world';
 import { Effects } from './effects';
 import type { Eusebio } from './eusebio';
 import { buildHallway } from './hallway';
@@ -28,6 +29,10 @@ const LOOK_AHEAD = 2.4;
 const RESULT_SHIFT = 1.7;
 /** Segundos que tarda en llegar de la puerta al trono. */
 const WALK_IN = 1;
+/** Primer plano de la boca: segundos al despertar y al cambiarse los dientes. */
+const CLOSEUP = { wake: 4, swap: 1.5 };
+const CLOSEUP_DISTANCE = 2.1;
+const CLOSEUP_DIR = new THREE.Vector3(0.45, 0.04, 0.9).normalize();
 
 interface Transform {
   p: THREE.Vector3;
@@ -63,6 +68,11 @@ export class Game {
   private lastTap = -10;
   private lastRecover = -10;
   private lastBump = -10;
+  /** Mientras dura, la partida espera. */
+  private closeup = 0;
+  /** La pulsación que lo abre no puede ser la que lo cierra. */
+  private closeupFresh = false;
+  private headingBefore = 0;
   private endedAt = 0;
   private resultShown = false;
   private readonly focus = new THREE.Vector3();
@@ -81,7 +91,7 @@ export class Game {
     this.panel = new TuningPanel(parent, this.tuning);
     this.input = new Input({
       tap: (at) => this.tap(at),
-      grab: () => this.audio && this.handle(grab(this.state, this.physics.position, this.tuning)),
+      grab: () => this.audio && this.closeup <= 0 && this.handle(grab(this.state, this.physics.position, this.tuning)),
       restart: () => this.restart(),
       togglePanel: () => this.panel.toggle(),
       anyKey: () => this.begin(),
@@ -119,15 +129,38 @@ export class Game {
   private begin(): void {
     if (this.audio) {
       this.audio.wake();
+      if (!this.closeupFresh) this.endCloseup();
       return;
     }
     this.audio = GameAudio.start(this.tuning.bpm);
     this.screens.hideTitle();
     this.hud.show();
     this.restart(false);
+    this.startCloseup(CLOSEUP.wake, true);
+  }
+
+  /** Eusebio se vuelve hacia la cámara y enseña lo que lleva puesto. */
+  private startCloseup(seconds: number, waking = false): void {
+    if (this.closeup > 0) this.endCloseup();
+    this.closeup = seconds;
+    this.closeupFresh = true;
+    this.headingBefore = this.state.heading;
+    this.state.heading = Math.atan2(CLOSEUP_DIR.z, CLOSEUP_DIR.x);
+    this.state.vel = { x: 0, z: 0 };
+    this.hud.showCloseup(this.state.denture, waking);
+  }
+
+  private endCloseup(): void {
+    if (this.closeup <= 0) return;
+    this.closeup = 0;
+    this.state.heading = this.headingBefore;
+    this.accumulator = 0;
+    this.hud.showCloseup(null);
   }
 
   private restart(nextSeed = true): void {
+    this.closeup = 0;
+    this.hud.showCloseup(null);
     if (nextSeed) this.seed++;
     this.state = createGame(this.seed, this.tuning, level);
     this.chatter = new Rng(this.seed ^ 0x5bd1e995);
@@ -153,7 +186,7 @@ export class Game {
   }
 
   private tap(performanceTime: number): void {
-    if (!this.audio) return;
+    if (!this.audio || this.closeup > 0) return;
     const events = tapWalker(this.state, this.beatNow(performanceTime), this.tuning);
     if (events.length === 0) return;
     this.lastTap = this.time;
@@ -167,7 +200,11 @@ export class Game {
     this.time += dt;
     const beat = this.beatNow(performance.now());
     const input = this.input.read();
-    if (this.audio) {
+    if (this.closeup > 0 && (this.closeup -= dt) <= 0) {
+      this.closeup = 1;
+      this.endCloseup();
+    }
+    if (this.audio && this.closeup <= 0) {
       this.hud.setSoundBlocked(this.audio.blocked && this.state.time > 1);
       this.audio.clock.setBpm(this.tuning.bpm);
       this.accumulator += dt;
@@ -185,6 +222,7 @@ export class Game {
     const at = this.physics.position;
     this.previous = at;
     this.physics.props.forEach(({ body }, i) => copyBody(body, (this.propsBefore[i] ??= newTransform())));
+    this.handle(stepDenture(s, input, at, level, this.tuning, STEP));
     this.handle(step(s, input, surfaceAt(level, at), beat, this.tuning, STEP));
     if (s.phase === 'playing') {
       const { velocity, hardness } = this.physics.move(s.vel, STEP);
@@ -204,6 +242,7 @@ export class Game {
       switch (e.type) {
         case 'step':
           audio?.play('paso', { gain: isTurbo(s) ? 0.45 : isRushing(s, this.input.read()) ? 0.8 : 0.6, rate: e.foot ? 1.03 : 0.97 });
+          if (s.denture === 'tiny' && e.foot && (isTurbo(s) || isRushing(s, this.input.read()))) audio?.play('silbido', { gain: 0.5 });
           break;
         case 'bump':
           audio?.play('choque', { gain: Math.min(1, 0.35 + e.strength * 0.25) });
@@ -244,8 +283,18 @@ export class Game {
           this.say(e.reason === 'cane' ? 'say.cane' : 'say.noWalker');
           break;
         case 'grab':
+          if (e.item === 'denture') {
+            audio?.play('castanuela', { gain: 0.8 });
+            this.say(e.denture === 'own' ? 'say.grab.own' : 'say.grab.denture');
+            this.startCloseup(CLOSEUP.swap);
+            break;
+          }
           audio?.play('golpe', { gain: 0.5, rate: 1.3 });
           this.say(`say.grab.${e.item}`);
+          break;
+        case 'dentureLost':
+          audio?.play('taponazo');
+          this.say('say.dentureLost');
           break;
         case 'diaperUsed':
           audio?.play('charco', { gain: 0.5 });
@@ -254,7 +303,7 @@ export class Game {
         case 'caught':
           audio?.play('fallo', { gain: 0.8, rate: 0.8 });
           this.hud.hush();
-          this.hud.nurseSay(this.chatter.pick(lines('say.caught')), this.time, this.tuning.nurseHoldSeconds);
+          this.hud.nurseSay(this.chatter.pick(lines('say.caught')), this.time, holdSeconds(s, this.tuning));
           break;
         case 'released':
           this.say('say.released');
@@ -276,7 +325,9 @@ export class Game {
   }
 
   private say(key: Parameters<typeof lines>[0]): void {
-    this.hud.say(this.chatter.pick(lines(key)), this.time);
+    const { denture } = this.state;
+    const text = this.chatter.pick(lines(denture === 'horse' ? 'say.horse' : key));
+    this.hud.say(pronounce(text, denture), this.time);
   }
 
   private startFall(dir: Vec2): void {
@@ -343,13 +394,15 @@ export class Game {
       sinceRecover: this.time - this.lastRecover,
       time: this.time,
       seated,
+      showing: this.closeup > 0,
     }, weight, (name) => this.ragdollTransform(name));
     this.residents.update(s, this.tuning, this.time, { x, z });
-    this.effects.update(dt, x, z, beat, s.phase === 'playing' && s.motion === 'upright' && hasWalker(s) && this.audio !== null, isTurbo(s));
+    this.effects.update(dt, x, z, beat, s.phase === 'playing' && s.motion === 'upright' && hasWalker(s) && this.audio !== null && this.closeup <= 0, isTurbo(s));
 
     this.moveCamera(x, z, dt);
     this.drawHud(x, now, sinceEnd);
     this.renderer.render(this.scene, this.camera);
+    this.closeupFresh = false;
   }
 
   private ragdollTransform(name: string): Transform | null {
@@ -360,6 +413,14 @@ export class Game {
 
   private moveCamera(x: number, z: number, dt: number): void {
     const s = this.state;
+    if (this.closeup > 0) {
+      const face = this.eusebio.headPosition(new THREE.Vector3());
+      face.y -= 0.6;
+      this.camera.position.copy(face).addScaledVector(CLOSEUP_DIR, CLOSEUP_DISTANCE);
+      // Se desplaza a un lado para dejar sitio al rótulo.
+      this.camera.lookAt(face.addScaledVector(new THREE.Vector3(CLOSEUP_DIR.z, 0, -CLOSEUP_DIR.x), -0.38));
+      return;
+    }
     const close = s.motion === 'fallen' || s.phase !== 'playing';
     const ease = 1 - Math.exp(-dt * (close ? 4 : 3.2));
     const shift = s.phase === 'playing' ? 0 : RESULT_SHIFT;
@@ -374,11 +435,12 @@ export class Game {
 
   private drawHud(x: number, at: Vec2, sinceEnd: number): void {
     const s = this.state;
-    this.hud.update(s, this.tuning, level.bathroom.x - x, this.time);
+    const own = s.items.find((i) => i.denture === 'own');
+    this.hud.update(s, this.tuning, level.bathroom.x - x, this.time, own ? Math.hypot(own.x - at.x, own.z - at.z) : null);
     this.hud.placeSpeech(this.project(this.eusebio.headPosition(new THREE.Vector3())));
     this.hud.placeNurseSpeech(this.project(this.residents.nurseHead(new THREE.Vector3())));
     const item = nearestItem(s, at, this.tuning);
-    this.hud.offerItem(item?.type ?? null, item ? this.project(new THREE.Vector3(item.x, 0, item.z)) : undefined);
+    this.hud.offerItem(item, item ? this.project(new THREE.Vector3(item.x, 0, item.z)) : undefined);
     if (s.motion === 'stumble' && s.phase === 'playing') {
       this.hud.hush();
       const push = { x: -s.fallDir.x, z: -s.fallDir.z };

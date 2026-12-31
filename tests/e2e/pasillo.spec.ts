@@ -44,6 +44,7 @@ test('si no reaccionas te rompes un hueso y te levantas', async ({ page }) => {
 });
 
 test('cuatro golpes a ritmo activan el modo tacataca', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 225 });
   await open(page);
   // El render por software va a pocos fotogramas; se ensancha el margen, no la regla.
   await tune(page, { beatWindow: 0.2 });

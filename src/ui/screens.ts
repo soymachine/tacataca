@@ -42,6 +42,7 @@ export class Screens {
           stat(t('result.time'), `${s.time.toFixed(1)} s`),
           stat(t('result.bones'), String(s.stats.falls)),
           stat(t('result.saves'), String(s.stats.saves)),
+          stat(t('result.denture'), t(`denture.${s.denture}`)),
           ...(s.stats.scoldings ? [stat(t('result.scoldings'), String(s.stats.scoldings))] : []),
           stat(t('result.streak'), String(s.stats.bestStreak))),
         el('p', 'again', keycap(t('keyRestart'), t('padRestart')), t('result.again'))),

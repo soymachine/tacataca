@@ -46,6 +46,11 @@ export interface Tuning {
   caneDrain: number;
   wetDiaperSpeed: number;
 
+  hugeHoldSeconds: number;
+  hugeFlight: number;
+  horseScolding: number;
+  toothlessPity: number;
+
   nurseSpeed: number;
   nurseSight: number;
   nurseAngle: number;

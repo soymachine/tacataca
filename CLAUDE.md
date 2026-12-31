@@ -1,7 +1,7 @@
 # Tacataca
 
 Comedia de supervivencia en 3D para navegador. Diseño completo: `docs/plan.md`.
-**Estado: fase 2, "Un lunes completo", empezada.** Hecho: bastón, pañal y Remedios en el pasillo. Falta: cinco zonas, tres tareas, dentadura, Doña Virtudes y Borja. No añadir nada de la fase 3 en adelante sin que se pida.
+**Estado: fase 2, "Un lunes completo", empezada.** Hecho: bastón, pañal, Remedios y dentadura en el pasillo. Falta: cinco zonas, tres tareas, Doña Virtudes y Borja. No añadir nada de la fase 3 en adelante sin que se pida.
 Publicación: `.github/workflows/publicar.yml` sube `dist/` a GitHub Pages con cada cambio.
 
 ## Comandos

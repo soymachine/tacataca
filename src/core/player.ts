@@ -1,8 +1,9 @@
 import { Rng } from './rng';
 import { breakStreak, createRhythm, missedBeat, tap, type RhythmState } from './rhythm';
+import { dealDenture } from './denture';
 import { surfaceDrain, type Tuning } from './tuning';
-import { BONES, type BoneId, type GameEvent, type Motion, type Phase, type PlayerInput, type Support, type Surface, type Vec2 } from './types';
-import { createNurse, EMPTY_WORLD, type Item, type Nurse, type WorldPlan } from './world';
+import { BONES, type BoneId, type Denture, type GameEvent, type Motion, type Phase, type PlayerInput, type Support, type Surface, type Vec2 } from './types';
+import { createNurse, EMPTY_WORLD, holdSeconds, type Item, type Nurse, type WorldPlan } from './world';
 
 export interface GameState {
   phase: Phase;
@@ -29,6 +30,9 @@ export interface GameState {
   /** En qué se apoya. El andador da el ritmo; el bastón, aguante. */
   support: Support;
   diaper: 'none' | 'clean' | 'wet';
+  denture: Denture;
+  /** Lo suelta que va la enorme, 0-1. */
+  dentureLoose: number;
   items: Item[];
   nurse: Nurse | null;
   stats: { falls: number; saves: number; bestStreak: number; scoldings: number };
@@ -41,6 +45,7 @@ const BLADDER_WARNING = 0.8;
 const STRIDE = { walk: 0.8, rush: 0.72, turbo: 0.95 };
 
 export function createGame(seed: number, t: Tuning, world: WorldPlan = EMPTY_WORLD): GameState {
+  const { worn, own } = dealDenture(seed, world.dentureSpots);
   return {
     phase: 'playing',
     time: 0,
@@ -61,7 +66,9 @@ export function createGame(seed: number, t: Tuning, world: WorldPlan = EMPTY_WOR
     rng: new Rng(seed),
     support: 'walker',
     diaper: 'none',
-    items: world.items.map((item) => ({ ...item })),
+    denture: worn,
+    dentureLoose: 0,
+    items: [...world.items.map((item) => ({ ...item })), ...(own ? [{ type: 'denture' as const, denture: 'own' as const, ...own }] : [])],
     nurse: world.nurse && createNurse(world.nurse),
     stats: { falls: 0, saves: 0, bestStreak: 0, scoldings: 0 },
   };
@@ -112,7 +119,7 @@ export function step(s: GameState, input: PlayerInput, surface: Surface, beatTim
       break;
     case 'held':
       decelerate(s, 8, dt);
-      if (s.motionTime >= t.nurseHoldSeconds) {
+      if (s.motionTime >= holdSeconds(s, t)) {
         setMotion(s, 'upright');
         // La bronca, al menos, sirve para descansar.
         s.balance = 1;

@@ -1,5 +1,6 @@
 import { hasWalker, isTurbo, type GameState } from '../core/player';
-import type { BoneId, ItemType } from '../core/types';
+import type { Item } from '../core/world';
+import type { BoneId, Denture } from '../core/types';
 import type { Tuning } from '../core/tuning';
 import { el, keycap } from './dom';
 import { t } from './i18n';
@@ -12,7 +13,9 @@ export interface ScreenPoint {
 export class Hud {
   private readonly bladderFill = el('i');
   private readonly diaper = el('div', 'diaper');
-  private readonly bladder = el('div', 'bladder', el('span', 'label', t('bladder')), el('div', 'tube', this.bladderFill), this.diaper);
+  private readonly teeth = el('div', 'teeth');
+  private readonly teethAway = el('div', 'teeth-away');
+  private readonly bladder = el('div', 'bladder', el('span', 'label', t('bladder')), el('div', 'tube', this.bladderFill), this.diaper, this.teeth, this.teethAway);
   private readonly distance = el('div', 'distance');
   private readonly bones = el('ul', 'bones');
   private readonly bubble = el('i', 'bubble');
@@ -28,10 +31,14 @@ export class Hud {
   private readonly nurseSpeech = el('div', 'speech nurse');
   private readonly offerText = el('span');
   private readonly offer = el('div', 'offer', keycap(t('keyGrab'), t('padGrab')), this.offerText);
+  private readonly closeName = el('strong');
+  private readonly closeText = el('span');
+  private readonly closeTop = el('em', '', t('denture.wake'));
+  private readonly closeup = el('div', 'closeup', this.closeTop, this.closeName, this.closeText, el('small', '', t('denture.skip')));
   private readonly turboBanner = el('div', 'turbo-banner', t('turbo'));
   private readonly root = el(
     'div', 'hud', this.bladder, this.distance, this.bones,
-    el('div', 'dash', this.level, this.rhythm), this.rescue, this.speech, this.nurseSpeech, this.offer, this.turboBanner, this.muted,
+    el('div', 'dash', this.level, this.rhythm), this.rescue, this.speech, this.nurseSpeech, this.offer, this.closeup, this.turboBanner, this.muted,
     el('div', 'keys', el('span', 'for-keyboard', t('hintKeys')), el('span', 'for-gamepad', t('hintPad'))),
   );
   private speechUntil = 0;
@@ -42,7 +49,7 @@ export class Hud {
     parent.append(this.root);
   }
 
-  update(s: GameState, tuning: Tuning, metresLeft: number, time: number): void {
+  update(s: GameState, tuning: Tuning, metresLeft: number, time: number, metresToTeeth: number | null): void {
     this.bladderFill.style.width = `${s.bladder * 100}%`;
     this.bladder.classList.toggle('urgent', s.bladder > 0.8);
     this.distance.textContent = t('distance', { n: Math.max(0, Math.ceil(metresLeft)) });
@@ -69,6 +76,9 @@ export class Hud {
     }
     this.diaper.textContent = s.diaper === 'none' ? '' : t(`diaper.${s.diaper}`);
     this.diaper.dataset.state = s.diaper;
+    this.teeth.textContent = t(`denture.${s.denture}`);
+    this.teeth.dataset.loose = String(s.dentureLoose > 0.4);
+    this.teethAway.textContent = metresToTeeth === null ? '' : t('denture.away', { n: Math.ceil(metresToTeeth) });
     if (time > this.nurseUntil) this.nurseSpeech.classList.remove('show');
     if (time > this.speechUntil) this.speech.classList.remove('show');
   }
@@ -105,11 +115,20 @@ export class Hud {
     this.nurseSpeech.style.top = `${at.y}px`;
   }
 
+  /** Rótulo del primer plano de la boca; null lo quita. */
+  showCloseup(denture: Denture | null, waking = false): void {
+    this.root.classList.toggle('close', denture !== null);
+    if (denture === null) return;
+    this.closeTop.hidden = !waking;
+    this.closeName.textContent = t(`denture.${denture}`);
+    this.closeText.textContent = t(`dentureEffect.${denture}`);
+  }
+
   /** Cartel sobre lo que se puede coger; null lo esconde. */
-  offerItem(item: ItemType | null, at?: ScreenPoint): void {
+  offerItem(item: Item | null, at?: ScreenPoint): void {
     this.offer.classList.toggle('show', item !== null);
     if (!item || !at) return;
-    this.offerText.textContent = t(`grab.${item}`);
+    this.offerText.textContent = item.type === 'denture' ? t(`grab.denture.${item.denture ?? 'own'}`) : t(`grab.${item.type}`);
     this.offer.style.left = `${at.x}px`;
     this.offer.style.top = `${at.y}px`;
   }

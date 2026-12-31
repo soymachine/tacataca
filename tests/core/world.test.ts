@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createGame, hasWalker, step, tapWalker } from '../../src/core/player';
-import type { PlayerInput } from '../../src/core/types';
+import type { Denture, PlayerInput } from '../../src/core/types';
 import { grab, nearestItem, stepNurse, type WorldPlan } from '../../src/core/world';
 import { defaultTuning } from '../../src/data/tuning';
 
 const t = defaultTuning();
 const DT = 1 / 60;
-const plan: WorldPlan = { items: [{ type: 'cane', x: 1, z: 0 }, { type: 'diaper', x: 5, z: 0 }], nurse: { x0: 10, x1: 20, z: 0 } };
+const plan: WorldPlan = { items: [{ type: 'cane', x: 1, z: 0 }, { type: 'diaper', x: 5, z: 0 }], nurse: { x0: 10, x1: 20, z: 0 }, dentureSpots: [] };
 const rush: PlayerInput = { move: { x: 1, z: 0 }, rush: true };
 const still: PlayerInput = { move: { x: 0, z: 0 }, rush: false };
 const game = () => createGame(1, t, plan);
@@ -61,8 +61,9 @@ describe('objetos', () => {
 
 describe('Remedios', () => {
   /** Eusebio a `x`, moviéndose a `speed`, durante `seconds`. */
-  const meet = (x: number, speed: number, seconds = 1) => {
+  const meet = (x: number, speed: number, seconds = 1, denture: Denture = 'own') => {
     const s = game();
+    s.denture = denture;
     const events = [];
     for (let i = 0; i < seconds * 60; i++) {
       s.vel = { x: speed, z: 0 };
@@ -82,6 +83,12 @@ describe('Remedios', () => {
     expect(meet(16, t.walkSpeed).events).toEqual([]);
     expect(meet(21.5, t.rushSpeed).events).toEqual([]);
     expect(meet(8, t.rushSpeed).events).toEqual([]);
+  });
+
+  it('la diminuta te delata por la espalda, y sin dientes das pena', () => {
+    expect(meet(21.5, t.rushSpeed, 1, 'tiny').events).toContain('caught');
+    expect(meet(21.5, t.walkSpeed, 1, 'tiny').events).toEqual([]);
+    expect(meet(16, t.rushSpeed, t.nurseReact * 1.5, 'none').events).toEqual([]);
   });
 
   it('te suelta descansado y te deja en paz un rato', () => {

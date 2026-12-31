@@ -3,6 +3,7 @@ import type { GameState } from '../core/player';
 import type { Tuning } from '../core/tuning';
 import type { Item, Nurse } from '../core/world';
 import { ball, box, clay, limb, mesh } from './shapes';
+import { buildDentureItem } from './teeth';
 import { buildCane, buildWalker, CANE_LENGTH } from './walker';
 
 /** Objetos por el suelo y Remedios, con su campo de visión pintado. */
@@ -24,7 +25,7 @@ export class Residents {
     for (const item of s.items) {
       let view = this.items.get(item);
       if (!view) {
-        view = buildItem(item.type);
+        view = buildItem(item);
         view.position.set(item.x, 0, item.z);
         this.items.set(item, view);
         this.group.add(view);
@@ -43,14 +44,16 @@ export class Residents {
   }
 }
 
-function buildItem(type: Item['type']): THREE.Object3D {
+function buildItem({ type, denture = 'own', loose = false }: Item): THREE.Object3D {
   const g = new THREE.Group();
   if (type === 'walker') {
     g.add(buildWalker());
     return g;
   }
   const floating = new THREE.Group();
-  if (type === 'cane') {
+  if (type === 'denture') {
+    floating.add(buildDentureItem(denture, loose));
+  } else if (type === 'cane') {
     const cane = buildCane();
     cane.position.y = CANE_LENGTH + 0.05;
     floating.add(cane);
