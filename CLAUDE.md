@@ -12,12 +12,14 @@ Comedia de supervivencia en 3D para navegador. Diseño completo: `docs/plan.md`.
 - `npm run assets:sfx` · muestra lista y coste; solo genera con `-- --yes`
 - `npm run assets:steps` · separa las pisadas de una grabación (`scripts/assets/steps.json`), sin gastar
 - `npm run assets:images` · imágenes de estilo en `assets/style/`; igual, solo gasta con `-- --yes`
+- `npm run assets:models` · modelos 3D con esqueleto (solo gasta con `-- --yes`); `slim-model.mjs` los aligera para `public/models/`
 - `npm run assets:music` · igual, para la música; `assets:music:cut` recorta el bucle sin gastar
 
 ## Arquitectura
 
 - `src/core/` reglas puras. Sin Three.js, DOM ni `Math.random` (lo vigila su `tsconfig.json`). Recibe entrada, suelo y tiempo; devuelve eventos.
 - `src/data/` valores (`tuning.json`), nivel y sonidos. Ningún número de juego en el código.
+- `src/game/rig.ts` mueve el esqueleto con giros sobre la postura original; `eusebio.ts` decide la pose.
 - `src/game/` escena, cámara, Eusebio, Rapier y bucle a paso fijo. Rapier mueve y avisa de choques; `core` decide qué significan.
 - `src/audio/` reloj de pulsos, música y efectos.
 - `src/ui/` indicadores, carteles y panel F1 (HTML/CSS). `src/locales/` textos.

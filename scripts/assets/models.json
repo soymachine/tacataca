@@ -1,0 +1,15 @@
+{
+  "model": "fal-ai/meshy/v7.1/image-to-3d",
+  "rigModel": "fal-ai/meshy/rigging",
+  "pricePerModelUSD": 1.2,
+  "pricePerRigUSD": 0.2,
+  "items": [
+    {
+      "id": "eusebio",
+      "image": "assets/style/eusebio-modelo.png",
+      "polycount": 30000,
+      "heightMeters": 1.45,
+      "fingers": true
+    }
+  ]
+}

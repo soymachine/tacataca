@@ -154,5 +154,51 @@
     ],
     "date": "2026-12-31T12:49:27.049Z",
     "requestId": "01a2cc25-bfa5-7122-81e0-04be87515396"
+  },
+  {
+    "id": "eusebio-modelo",
+    "file": "assets/style/eusebio-modelo.png",
+    "model": "fal-ai/nano-banana-2/edit",
+    "prompt": "Character reference for 3D modelling of this exact same plasticine character, Eusebio, with the walking frame removed. Full body from head to slippers, perfectly front view at eye level, standing upright in a symmetrical A-pose: arms straight, held about 45 degrees away from the body, legs slightly apart with a clear gap between them, feet pointing forward. Empty hands, enormous, open, palms facing the thighs, five separate thick fingers. Keep the same head, white tufts, eyebrows, moustache, round dark glasses, big nose, open red cardigan over cream shirt, high-waisted brown trousers and blue slippers with white pompoms. Slightly more realistic anatomy and detail while staying cartoon: defined knees, elbows and wrists, softly wrinkled forehead and cheeks, cloth folds, knitted cardigan with two buttons and pockets, head a little smaller in proportion, still big. Calm, sly, stubborn half smile, mouth slightly open showing dentures under the moustache. Matte clay material. Plain flat light grey background, even shadowless lighting, nothing else in the picture. No text.",
+    "references": [
+      "assets/style/eusebio-estilo.png"
+    ],
+    "date": "2026-12-31T12:52:07.207Z",
+    "requestId": "01a2cc28-3303-7221-b0fc-5769a7f42bf8"
+  },
+  {
+    "id": "eusebio-3d",
+    "file": "assets/source/eusebio.glb",
+    "model": "fal-ai/meshy/v7.1/image-to-3d",
+    "references": [
+      "assets/style/eusebio-modelo.png"
+    ],
+    "options": {
+      "model_type": "standard",
+      "topology": "triangle",
+      "target_polycount": 30000,
+      "should_remesh": true,
+      "should_texture": true,
+      "pose_mode": "a-pose"
+    },
+    "date": "2026-12-31T12:54:22.058Z",
+    "requestId": "01a2cc28-d874-7602-99a8-84be65888484",
+    "url": "https://v3b.fal.media/files/b/0ab8a1a3/JngPJq8LJISizxoTDx61e_model.glb"
+  },
+  {
+    "id": "eusebio-esqueleto-3d",
+    "file": "assets/source/eusebio-esqueleto.glb",
+    "model": "fal-ai/meshy/rigging",
+    "references": [
+      "assets/source/eusebio.glb"
+    ],
+    "options": {
+      "height_meters": 1.45,
+      "include_fingers": true,
+      "skeleton_template": "mixamo"
+    },
+    "date": "2026-12-31T12:54:51.193Z",
+    "requestId": "01a2cc2a-6d69-7012-a951-e5e127dd723c",
+    "url": "https://v3b.fal.media/files/b/0ab8a1a8/FBUtUZPA2K3FQvhOUTKbE_rigged_character.glb"
   }
 ]

@@ -9,7 +9,7 @@ import { lines } from '../ui/i18n';
 import { loadTuning, TuningPanel } from '../ui/panel';
 import type { Screens } from '../ui/screens';
 import { Effects } from './effects';
-import { Eusebio } from './eusebio';
+import type { Eusebio } from './eusebio';
 import { buildHallway } from './hallway';
 import { Input } from './input';
 import { Physics } from './physics';
@@ -38,7 +38,6 @@ export class Game {
   private readonly camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
   private readonly sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
   private readonly hallway = buildHallway(level);
-  private readonly eusebio = new Eusebio();
   private readonly effects = new Effects();
   private readonly tuning = loadTuning();
   private readonly hud: Hud;
@@ -66,7 +65,7 @@ export class Game {
   private readonly focus = new THREE.Vector3();
   private cameraDistance = CAMERA_FAR;
 
-  constructor(parent: HTMLElement, private readonly screens: Screens) {
+  constructor(parent: HTMLElement, private readonly screens: Screens, private readonly eusebio: Eusebio) {
     const params = new URLSearchParams(location.search);
     this.seed = Number(params.get('seed') ?? NaN);
     if (!Number.isFinite(this.seed)) this.seed = Date.now() % 1_000_000;

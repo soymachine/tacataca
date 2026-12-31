@@ -32,7 +32,7 @@ for (const item of pending) {
   const { data, requestId } = await fal.subscribe(model, {
     input: {
       prompt: item.prompt,
-      image_urls: item.references.map((path) => `data:image/jpeg;base64,${readFileSync(join(root, path)).toString('base64')}`),
+      image_urls: item.references.map((path) => `data:image/${path.endsWith(".png") ? "png" : "jpeg"};base64,${readFileSync(join(root, path)).toString('base64')}`),
       num_images: 1,
       aspect_ratio: item.aspectRatio,
       resolution,

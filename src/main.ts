@@ -2,6 +2,7 @@ import '@fontsource/bowlby-one/latin-400.css';
 import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import './ui/style.css';
+import { loadEusebio } from './game/eusebio';
 import { Game } from './game/game';
 import { initPhysics } from './game/physics';
 import { Screens } from './ui/screens';
@@ -12,8 +13,8 @@ const screens = new Screens(app);
 
 try {
   // La fuente se usa también en los carteles pintados dentro de la escena.
-  await Promise.all([initPhysics(), document.fonts.load('20px "Bowlby One"')]);
-  new Game(app, screens);
+  const [eusebio] = await Promise.all([loadEusebio(), initPhysics(), document.fonts.load('20px "Bowlby One"')]);
+  new Game(app, screens, eusebio);
   screens.ready();
 } catch (error) {
   console.error(error);
