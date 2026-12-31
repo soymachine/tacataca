@@ -8,7 +8,7 @@ const t = defaultTuning();
 const DT = 1 / 60;
 const spots = [{ x: 3, z: 0 }, { x: 8, z: 1 }];
 const plan: WorldPlan = { items: [], nurse: null, dentureSpots: spots };
-const bounds = { length: 20, halfWidth: 2.4 };
+const bounds = { x0: 0, x1: 20, z0: -2.4, z1: 2.4 };
 const rush = { move: { x: 1, z: 0 }, rush: true };
 
 describe('dentadura', () => {
@@ -55,7 +55,7 @@ describe('dentadura', () => {
     const { s } = run(t.hugeHoldSeconds + 0.1, 19.8);
     const item = s.items[0];
     if (!item) throw new Error('sin dentadura');
-    expect(item.x).toBeLessThan(bounds.length);
+    expect(item.x).toBeLessThan(bounds.x1);
     grab(s, item, t);
     expect(s.denture).toBe('huge');
     expect(s.items).toEqual([]);

@@ -3,7 +3,7 @@ import { open } from './bot';
 
 test('despiertas en primer plano con la de otro, y la partida espera', async ({ page }) => {
   const errors = await open(page, 7, { closeup: true });
-  await expect(page.locator('.closeup strong')).toContainText('Dentadura');
+  await expect(page.locator('.closeup > strong')).toContainText('Dentadura');
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'captures/despertar.png' });
   expect(await page.evaluate(() => window.__tacataca.state.time)).toBe(0);
@@ -24,7 +24,7 @@ test('E en el vaso recupera la tuya', async ({ page }) => {
   expect(before).not.toBe('own');
   await expect(page.locator('.offer.show')).toContainText('dientes');
   await page.keyboard.press('KeyE');
-  await expect(page.locator('.hud.close .closeup strong')).toHaveText('Tu dentadura');
+  await expect(page.locator('.hud.close .closeup > strong')).toHaveText('Tu dentadura');
   await expect(page.locator('.hud.close')).toHaveCount(0);
   await expect(page.locator('.teeth')).toHaveText('Tu dentadura');
   await expect(page.locator('.teeth-away')).toBeEmpty();

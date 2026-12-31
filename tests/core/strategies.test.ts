@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createGame, step, tapWalker, type GameState } from '../../src/core/player';
 import type { PlayerInput } from '../../src/core/types';
-import { level, surfaceAt } from '../../src/data/level';
+import { hallwayLevel as level, surfaceAt } from '../../src/data/level';
 import { defaultTuning } from '../../src/data/tuning';
 
 /**

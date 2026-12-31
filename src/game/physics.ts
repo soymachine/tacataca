@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { Object3D } from 'three';
 import type { Nurse } from '../core/world';
 import type { Vec2 } from '../core/types';
-import type { Level, PropType } from '../data/level';
+import { backWalls, type Level, type PropType } from '../data/level';
 
 const PLAYER_RADIUS = 0.42;
 const PLAYER_HALF = 0.4;
@@ -53,10 +53,14 @@ export class Physics {
     const fixed = (hx: number, hy: number, hz: number, x: number, y: number, z: number): void => {
       this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setCollisionGroups(groups(WORLD, 0xffff)));
     };
-    fixed(L, 0.5, W + 4, L / 2, -0.5, 0);
-    fixed(L, 2, 0.5, L / 2, 2, -W - 0.5);
+    fixed(L, 0.5, W + 8, L / 2, -0.5, 0);
+    for (const w of backWalls(level)) fixed((w.x1 - w.x0) / 2, 2, (w.z1 - w.z0) / 2, (w.x0 + w.x1) / 2, 2, (w.z0 + w.z1) / 2);
+    for (const f of level.furniture) {
+      const [sx, sy, sz] = level.furnitureSizes[f.type];
+      fixed(sx / 2, sy / 2, sz / 2, f.x, sy / 2, f.z);
+    }
     fixed(L, 2, 0.5, L / 2, 2, W + 0.5);
-    fixed(0.5, 2, W, -0.5, 2, 0);
+    fixed(0.5, 2, W + 8, -0.5, 2, 0);
     const jamb = (W - bathroom.halfWidth) / 2;
     fixed(0.5, 2, jamb, L + 0.5, 2, bathroom.halfWidth + jamb);
     fixed(0.5, 2, jamb, L + 0.5, 2, -bathroom.halfWidth - jamb);

@@ -1,7 +1,7 @@
 # Tacataca
 
 Comedia de supervivencia en 3D para navegador. Diseño completo: `docs/plan.md`.
-**Estado: fase 2, "Un lunes completo", empezada.** Hecho: bastón, pañal, Remedios y dentadura en el pasillo. Falta: cinco zonas, tres tareas, Doña Virtudes y Borja. No añadir nada de la fase 3 en adelante sin que se pida.
+**Estado: fase 2, "Un lunes completo", empezada.** Hecho: bastón, pañal, Remedios, dentadura, cinco zonas, tres tareas y dignidad. Falta: Doña Virtudes y Borja. No añadir nada de la fase 3 en adelante sin que se pida.
 Publicación: `.github/workflows/publicar.yml` sube `dist/` a GitHub Pages con cada cambio.
 
 ## Comandos
@@ -19,7 +19,7 @@ Publicación: `.github/workflows/publicar.yml` sube `dist/` a GitHub Pages con c
 ## Arquitectura
 
 - `src/core/` reglas puras. Sin Three.js, DOM ni `Math.random` (lo vigila su `tsconfig.json`). Recibe entrada, suelo y tiempo; devuelve eventos.
-- `src/data/` valores (`tuning.json`), nivel y sonidos. Ningún número de juego en el código.
+- `src/data/` valores (`tuning.json`), niveles y sonidos. `lunes.json` es el día completo (`core/day.ts`); `pasillo.json`, el prototipo, se juega con `?pasillo`. Ningún número de juego en el código.
 - `src/game/rig.ts` mueve el esqueleto con giros sobre la postura original; `eusebio.ts` decide la pose.
 - `src/game/` escena, cámara, Eusebio, Rapier y bucle a paso fijo. Rapier mueve y avisa de choques; `core` decide qué significan.
 - `src/audio/` reloj de pulsos, música y efectos.

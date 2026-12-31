@@ -1,7 +1,7 @@
 import { beforeAll, expect, it } from 'vitest';
 import { applyCollision, createGame, step } from '../../src/core/player';
 import { stepNurse } from '../../src/core/world';
-import { level, surfaceAt } from '../../src/data/level';
+import { hallwayLevel as level, surfaceAt } from '../../src/data/level';
 import { defaultTuning } from '../../src/data/tuning';
 import { initPhysics, Physics } from '../../src/game/physics';
 

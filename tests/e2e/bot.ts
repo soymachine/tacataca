@@ -20,12 +20,12 @@ declare global {
   }
 }
 
-export async function open(page: Page, seed = 7, options = { closeup: false }): Promise<string[]> {
+export async function open(page: Page, seed = 7, options: { closeup?: boolean; monday?: boolean } = {}): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
-  await page.goto(`./?debug&seed=${seed}`);
+  await page.goto(`./?debug&seed=${seed}${options.monday ? '' : '&pasillo'}`);
   await page.locator('.how').waitFor();
   await page.keyboard.press('Enter');
   await page.locator('.title').waitFor({ state: 'hidden' });

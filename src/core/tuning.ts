@@ -58,6 +58,21 @@ export interface Tuning {
   nurseReact: number;
   nurseHoldSeconds: number;
   nurseCalmSeconds: number;
+
+  dayBladderSeconds: number;
+  dayBladderStart: number;
+  breakfastCloses: number;
+  breakfastSeconds: number;
+  badTeethChew: number;
+  breakfastBladder: number;
+  toiletSeconds: number;
+  bedSeconds: number;
+  reachStation: number;
+  dignityStart: number;
+  dignityTask: number;
+  dignityFall: number;
+  dignityScolding: number;
+  dignityAccident: number;
 }
 
 export function surfaceDrain(surface: Surface, t: Tuning): number {

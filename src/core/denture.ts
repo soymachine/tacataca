@@ -3,6 +3,14 @@ import { isRushing, isTurbo, type GameState } from './player';
 import type { Tuning } from './tuning';
 import type { Denture, GameEvent, PlayerInput, Vec2 } from './types';
 
+/** Recinto en el que se queda lo que sale volando. */
+export interface Area {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
 /** Las que te pueden tocar al despertar en vez de la tuya. */
 export const WRONG_DENTURES = ['huge', 'tiny', 'horse'] as const satisfies readonly Denture[];
 
@@ -14,7 +22,7 @@ export function dealDenture(seed: number, spots: readonly Vec2[]): { worn: Dentu
 }
 
 /** La enorme sale disparada si corres mucho rato seguido. */
-export function stepDenture(s: GameState, input: PlayerInput, at: Vec2, bounds: { length: number; halfWidth: number }, t: Tuning, dt: number): GameEvent[] {
+export function stepDenture(s: GameState, input: PlayerInput, at: Vec2, area: Area, t: Tuning, dt: number): GameEvent[] {
   if (s.phase !== 'playing' || s.denture !== 'huge') return [];
   const fast = s.motion === 'upright' && (isRushing(s, input) || isTurbo(s));
   s.dentureLoose = Math.max(0, s.dentureLoose + (fast ? dt : -dt) / t.hugeHoldSeconds);
@@ -26,8 +34,8 @@ export function stepDenture(s: GameState, input: PlayerInput, at: Vec2, bounds: 
     type: 'denture',
     denture: 'huge',
     loose: true,
-    x: inside(at.x + Math.cos(s.heading) * t.hugeFlight, 0.6, bounds.length - 0.6),
-    z: inside(at.z + Math.sin(s.heading) * t.hugeFlight, -bounds.halfWidth + 0.5, bounds.halfWidth - 0.5),
+    x: inside(at.x + Math.cos(s.heading) * t.hugeFlight, area.x0 + 0.6, area.x1 - 0.6),
+    z: inside(at.z + Math.sin(s.heading) * t.hugeFlight, area.z0 + 0.5, area.z1 - 0.5),
   });
   return [{ type: 'dentureLost' }];
 }

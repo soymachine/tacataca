@@ -1,3 +1,5 @@
+import type { StationId, TaskId } from './day';
+
 /** Plano del suelo: x avanza por el pasillo, z lo cruza (z positiva = hacia la cámara). */
 export interface Vec2 {
   x: number;
@@ -8,8 +10,8 @@ export type BoneId = 'hip' | 'knee' | 'wrist' | 'ribs' | 'coccyx';
 export const BONES: readonly BoneId[] = ['hip', 'knee', 'wrist', 'ribs', 'coccyx'];
 
 export type Surface = 'floor' | 'carpet' | 'wet';
-export type Phase = 'playing' | 'won' | 'accident' | 'hospital';
-export type Motion = 'upright' | 'stumble' | 'fallen' | 'gettingUp' | 'held';
+export type Phase = 'playing' | 'won' | 'accident' | 'hospital' | 'planta3';
+export type Motion = 'upright' | 'stumble' | 'fallen' | 'gettingUp' | 'held' | 'busy';
 export type ItemType = 'cane' | 'walker' | 'diaper' | 'denture';
 export type Denture = 'own' | 'huge' | 'tiny' | 'horse' | 'none';
 export type Support = 'walker' | 'cane';
@@ -38,4 +40,9 @@ export type GameEvent =
   | { type: 'caught' }
   | { type: 'released' }
   | { type: 'bladderWarning' }
+  | { type: 'accident' }
+  | { type: 'sit'; station: StationId }
+  | { type: 'stand'; station: StationId }
+  | { type: 'taskDone'; task: TaskId }
+  | { type: 'taskFailed'; task: TaskId }
   | { type: 'end'; phase: Exclude<Phase, 'playing'> };

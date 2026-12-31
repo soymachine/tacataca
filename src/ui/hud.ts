@@ -1,5 +1,5 @@
 import { hasWalker, isTurbo, type GameState } from '../core/player';
-import type { Item } from '../core/world';
+import { TASKS, TASKS_NEEDED, tasksDone, type TaskId } from '../core/day';
 import type { BoneId, Denture } from '../core/types';
 import type { Tuning } from '../core/tuning';
 import { el, keycap } from './dom';
@@ -10,12 +10,21 @@ export interface ScreenPoint {
   y: number;
 }
 
+/** Dónde está cada recado, ya escrito («→ 12 m»), y en qué zona se está. */
+export interface Goals {
+  zone: 'bedroom' | 'tv' | 'dining' | 'hallway' | 'bathroom';
+  where: Partial<Record<TaskId | 'bed', string>>;
+}
+
 export class Hud {
   private readonly bladderFill = el('i');
   private readonly diaper = el('div', 'diaper');
   private readonly teeth = el('div', 'teeth');
   private readonly teethAway = el('div', 'teeth-away');
-  private readonly bladder = el('div', 'bladder', el('span', 'label', t('bladder')), el('div', 'tube', this.bladderFill), this.diaper, this.teeth, this.teethAway);
+  private readonly dignityFill = el('i');
+  private readonly dignity = el('div', 'dignity', el('span', 'label', t('dignity')), el('div', 'tube', this.dignityFill));
+  private readonly tasks = el('ul', 'tasks');
+  private readonly bladder = el('div', 'bladder', el('span', 'label', t('bladder')), el('div', 'tube', this.bladderFill), this.dignity, this.tasks, this.diaper, this.teeth, this.teethAway);
   private readonly distance = el('div', 'distance');
   private readonly bones = el('ul', 'bones');
   private readonly bubble = el('i', 'bubble');
@@ -34,7 +43,8 @@ export class Hud {
   private readonly closeName = el('strong');
   private readonly closeText = el('span');
   private readonly closeTop = el('em', '', t('denture.wake'));
-  private readonly closeup = el('div', 'closeup', this.closeTop, this.closeName, this.closeText, el('small', '', t('denture.skip')));
+  private readonly closeTasks = el('div', 'close-tasks', el('strong', '', t('day.monday')), el('ol', '', ...TASKS.map((id) => el('li', '', t(`task.${id}`)))));
+  private readonly closeup = el('div', 'closeup', this.closeTop, this.closeName, this.closeText, this.closeTasks, el('small', '', t('denture.skip')));
   private readonly turboBanner = el('div', 'turbo-banner', t('turbo'));
   private readonly root = el(
     'div', 'hud', this.bladder, this.distance, this.bones,
@@ -44,15 +54,18 @@ export class Hud {
   private speechUntil = 0;
   private nurseUntil = 0;
   private shownBones = '';
+  private shownTasks = '';
 
   constructor(parent: HTMLElement) {
     parent.append(this.root);
   }
 
-  update(s: GameState, tuning: Tuning, metresLeft: number, time: number, metresToTeeth: number | null): void {
+  update(s: GameState, tuning: Tuning, metresLeft: number, time: number, metresToTeeth: number | null, goals: Goals): void {
     this.bladderFill.style.width = `${s.bladder * 100}%`;
     this.bladder.classList.toggle('urgent', s.bladder > 0.8);
-    this.distance.textContent = t('distance', { n: Math.max(0, Math.ceil(metresLeft)) });
+    this.root.classList.toggle('day', s.day !== null);
+    if (s.day) this.updateDay(s, tuning, goals);
+    else this.distance.textContent = t('distance', { n: Math.max(0, Math.ceil(metresLeft)) });
 
     // Nivel de burbuja: cuanto menos equilibrio, más se va hacia los lados.
     const off = 1 - s.balance;
@@ -78,9 +91,33 @@ export class Hud {
     this.diaper.dataset.state = s.diaper;
     this.teeth.textContent = t(`denture.${s.denture}`);
     this.teeth.dataset.loose = String(s.dentureLoose > 0.4);
-    this.teethAway.textContent = metresToTeeth === null ? '' : t('denture.away', { n: Math.ceil(metresToTeeth) });
+    this.teethAway.textContent = metresToTeeth === null || s.day ? '' : t('denture.away', { n: Math.ceil(metresToTeeth) });
     if (time > this.nurseUntil) this.nurseSpeech.classList.remove('show');
     if (time > this.speechUntil) this.speech.classList.remove('show');
+  }
+
+  private updateDay(s: GameState, tuning: Tuning, goals: Goals): void {
+    const d = s.day;
+    if (!d) return;
+    this.distance.textContent = t(`zone.${goals.zone}`);
+    this.dignityFill.style.width = `${d.dignity * 100}%`;
+    this.dignity.classList.toggle('low', d.dignity < 0.3);
+    const rows = TASKS.map((id) => {
+      const state = d.tasks[id];
+      let note = state === 'done' ? '' : state === 'failed' ? t('task.closed') : (goals.where[id] ?? '');
+      if (id === 'breakfast' && state === 'todo') {
+        const left = Math.ceil(tuning.breakfastCloses - s.time);
+        note = d.activity?.id === 'breakfast' ? t('task.eating') : `${note} · ${t('task.closes', { n: Math.max(0, left) })}`;
+      }
+      return { state, text: t(`task.${id}`), note };
+    });
+    if (tasksDone(d) >= TASKS_NEEDED) rows.push({ state: 'todo', text: t('task.bed'), note: goals.where.bed ?? '' });
+    const key = JSON.stringify(rows);
+    if (key === this.shownTasks) return;
+    this.shownTasks = key;
+    this.tasks.replaceChildren(...rows.map(({ state, text, note }) => {
+      return el('li', state, el('strong', '', text), el('span', '', note));
+    }));
   }
 
   /** Flecha hacia donde hay que empujar, con el tiempo que queda (0-1). */
@@ -120,15 +157,17 @@ export class Hud {
     this.root.classList.toggle('close', denture !== null);
     if (denture === null) return;
     this.closeTop.hidden = !waking;
+    this.closeTasks.hidden = !waking || !this.root.classList.contains('day');
     this.closeName.textContent = t(`denture.${denture}`);
     this.closeText.textContent = t(`dentureEffect.${denture}`);
   }
 
-  /** Cartel sobre lo que se puede coger; null lo esconde. */
-  offerItem(item: Item | null, at?: ScreenPoint): void {
-    this.offer.classList.toggle('show', item !== null);
-    if (!item || !at) return;
-    this.offerText.textContent = item.type === 'denture' ? t(`grab.denture.${item.denture ?? 'own'}`) : t(`grab.${item.type}`);
+  /** Cartel sobre lo que se puede hacer con E; null lo esconde. */
+  offerAction(text: string | null, at?: ScreenPoint, ready = true): void {
+    this.offer.classList.toggle('show', text !== null);
+    this.offer.classList.toggle('waiting', !ready);
+    if (text === null || !at) return;
+    this.offerText.textContent = text;
     this.offer.style.left = `${at.x}px`;
     this.offer.style.top = `${at.y}px`;
   }

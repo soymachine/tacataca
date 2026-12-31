@@ -26,11 +26,12 @@ body[data-device=gamepad] .for-keyboard, body:not([data-device=gamepad]) .for-ga
 .hud { position: fixed; inset: 0; pointer-events: none; overflow: hidden; visibility: hidden; }
 .hud.on { visibility: visible; }
 .hud.ended :is(.dash, .distance) { visibility: hidden; }
+.hud.day.ended .bladder { visibility: hidden; }
 .bladder { position: absolute; top: 18px; left: 20px; width: min(280px, 30vw); }
 .tube { height: 26px; margin-top: 3px; padding: 4px; background: var(--cream); border: 3px solid var(--deep); border-radius: 15px; }
 .tube i { display: block; height: 100%; min-width: 12px; border-radius: 9px; background: var(--mustard); }
-.bladder.urgent .tube { animation: shake .18s linear infinite; border-color: var(--red); }
-.bladder.urgent .tube i { background: var(--red); }
+.bladder.urgent > .tube { animation: shake .18s linear infinite; border-color: var(--red); }
+.bladder.urgent > .tube i { background: var(--red); }
 @keyframes shake { 25% { transform: translate(2px, -1px); } 75% { transform: translate(-2px, 1px); } }
 
 .distance {
@@ -83,6 +84,25 @@ body[data-device=gamepad] .for-keyboard, body:not([data-device=gamepad]) .for-ga
 /* Remedios habla en su verde, para distinguirla de un vistazo. */
 .speech.nurse, .speech.nurse::after { background: #d9f4ee; }
 .diaper { margin-top: 6px; font-weight: 800; font-size: 14px; color: var(--cream); -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; }
+.dignity, .tasks { display: none; }
+.hud.day .dignity { display: block; margin-top: 6px; }
+.dignity .tube { height: 18px; padding: 2px; }
+.dignity .tube i { background: #5b9bd0; transition: width .4s; }
+.dignity.low .tube { border-color: var(--red); animation: shake .18s linear infinite; }
+.hud.day .tasks { display: grid; gap: 1px; margin-top: 10px; padding: 8px 12px; background: var(--cream); border: 3px solid var(--deep); border-radius: 10px; font-size: 14px; }
+.tasks li { display: grid; grid-template-columns: 20px 1fr; }
+.tasks li::before { content: '○'; grid-row: span 2; }
+.tasks li.done::before { content: '✓'; color: var(--green); }
+.tasks li.failed::before { content: '✗'; color: var(--red); }
+.tasks li.done strong { opacity: .55; text-decoration: line-through; }
+.tasks li.failed strong { opacity: .55; }
+.tasks span { grid-column: 2; font-size: 12px; font-variant-numeric: tabular-nums; }
+.tasks span:empty { display: none; }
+.close-tasks { margin: 10px 0 4px; }
+.close-tasks[hidden] { display: none; }
+.closeup .close-tasks strong { font: 800 18px var(--body); color: var(--cream); }
+.close-tasks ol { padding-left: 24px; }
+.offer.waiting .keycap { display: none; }
 .teeth, .teeth-away { margin-top: 5px; font-weight: 800; font-size: 14px; color: var(--cream); -webkit-text-stroke: 4px var(--deep); paint-order: stroke fill; }
 .teeth-away { margin-top: 0; color: var(--mustard); }
 .teeth[data-loose=true] { color: #ff9d86; animation: shake .12s linear infinite; }
@@ -140,4 +160,13 @@ h1 { font: 400 clamp(54px, 11vw, 128px)/1 var(--display); color: var(--mustard);
 
 @media (prefers-reduced-motion: reduce) {
   .bladder.urgent .tube, .level[data-state=bad] .vial, .start { animation: none; }
+}
+
+/* Pantallas bajas: portátiles pequeños y ventanas a medias. */
+@media (max-height: 560px) {
+  .card { padding: 14px 22px; font-size: 14px; }
+  .card h2 { font-size: 25px; margin-bottom: 4px; }
+  .stats { margin: 8px 0; }
+  .stats li { padding: 1px 0; }
+  .again { font-size: 16px; }
 }

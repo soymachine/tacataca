@@ -3,11 +3,12 @@ import { GameAudio } from '../audio/audio';
 import { applyCollision, createGame, hasWalker, isRushing, isTurbo, reachBathroom, step, tapWalker, type GameState } from '../core/player';
 import { Rng } from '../core/rng';
 import type { GameEvent, PlayerInput, Vec2 } from '../core/types';
-import { level, surfaceAt } from '../data/level';
-import { Hud, type ScreenPoint } from '../ui/hud';
-import { lines, pronounce } from '../ui/i18n';
+import { areaAt, hallwayLevel, mondayLevel, surfaceAt, zoneAt, type Level } from '../data/level';
+import { Hud, type Goals, type ScreenPoint } from '../ui/hud';
+import { lines, pronounce, t } from '../ui/i18n';
 import { loadTuning, TuningPanel } from '../ui/panel';
 import type { Screens } from '../ui/screens';
+import { activitySeconds, nearestStation, stepDay, TASKS_NEEDED, tasksDone, useStation, type Station } from '../core/day';
 import { stepDenture } from '../core/denture';
 import { grab, holdSeconds, nearestItem, stepNurse } from '../core/world';
 import { Effects } from './effects';
@@ -25,10 +26,14 @@ const CAMERA_RIGHT = new THREE.Vector3(0, 1, 0).cross(CAMERA_DIR).normalize();
 const CAMERA_FAR = 13;
 const CAMERA_NEAR = 8;
 const LOOK_AHEAD = 2.4;
+/** Dentro de una habitación no hace falta ver tan lejos. */
+const ROOM_AHEAD = -0.8;
 /** Al terminar, la escena se aparta para dejar sitio a la tarjeta de resultado. */
 const RESULT_SHIFT = 1.7;
 /** Segundos que tarda en llegar de la puerta al trono. */
 const WALK_IN = 1;
+/** Segundos en llegar al asiento de un recado, y en levantarse. */
+const SIT_DOWN = 0.7;
 /** Primer plano de la boca: segundos al despertar y al cambiarse los dientes. */
 const CLOSEUP = { wake: 4, swap: 1.5 };
 const CLOSEUP_DISTANCE = 2.1;
@@ -40,11 +45,13 @@ interface Transform {
 }
 
 export class Game {
+  /** El lunes completo; con ?pasillo, el prototipo de la fase 1. */
+  private readonly level: Level = new URLSearchParams(location.search).has('pasillo') ? hallwayLevel : mondayLevel;
   private readonly renderer = new THREE.WebGLRenderer({ antialias: true });
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
   private readonly sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
-  private readonly hallway = buildHallway(level);
+  private readonly hallway = buildHallway(this.level);
   private readonly effects = new Effects();
   private readonly residents = new Residents();
   private readonly tuning = loadTuning();
@@ -73,6 +80,11 @@ export class Game {
   /** La pulsación que lo abre no puede ser la que lo cierra. */
   private closeupFresh = false;
   private headingBefore = 0;
+  /** Asiento del recado en curso y cuánto lleva sentado, 0-1. */
+  private seat: Station['seat'] | null = null;
+  private seatWeight = 0;
+  /** Hacia dónde se adelanta la cámara: 1 = hacia el baño. */
+  private lookSide = 1;
   private endedAt = 0;
   private resultShown = false;
   private readonly focus = new THREE.Vector3();
@@ -82,8 +94,8 @@ export class Game {
     const params = new URLSearchParams(location.search);
     this.seed = Number(params.get('seed') ?? NaN);
     if (!Number.isFinite(this.seed)) this.seed = Date.now() % 1_000_000;
-    this.state = createGame(this.seed, this.tuning, level);
-    this.physics = new Physics(level, STEP);
+    this.state = createGame(this.seed, this.tuning, this.level);
+    this.physics = new Physics(this.level, STEP);
     this.previous = this.physics.position;
 
     this.setupScene(parent);
@@ -91,7 +103,7 @@ export class Game {
     this.panel = new TuningPanel(parent, this.tuning);
     this.input = new Input({
       tap: (at) => this.tap(at),
-      grab: () => this.audio && this.closeup <= 0 && this.handle(grab(this.state, this.physics.position, this.tuning)),
+      grab: () => this.act(),
       restart: () => this.restart(),
       togglePanel: () => this.panel.toggle(),
       anyKey: () => this.begin(),
@@ -162,10 +174,10 @@ export class Game {
     this.closeup = 0;
     this.hud.showCloseup(null);
     if (nextSeed) this.seed++;
-    this.state = createGame(this.seed, this.tuning, level);
+    this.state = createGame(this.seed, this.tuning, this.level);
     this.chatter = new Rng(this.seed ^ 0x5bd1e995);
     this.physics.dispose();
-    this.physics = new Physics(level, STEP);
+    this.physics = new Physics(this.level, STEP);
     this.previous = this.physics.position;
     this.propsBefore.length = 0;
     this.lastRagdoll.clear();
@@ -174,7 +186,10 @@ export class Game {
     this.accumulator = 0;
     this.effects.reset();
     for (const door of this.hallway.doors) door.rotation.y = 0;
-    this.focus.set(level.start.x + LOOK_AHEAD, 0.6, 0);
+    this.seat = null;
+    this.seatWeight = 0;
+    this.lookSide = 1;
+    this.focus.set(this.level.start.x + LOOK_AHEAD, 0.6, this.focusZ(this.level.start.z));
     this.cameraDistance = CAMERA_FAR;
     this.screens.hideResult();
     this.hud.reset();
@@ -192,6 +207,14 @@ export class Game {
     this.lastTap = this.time;
     if (hasWalker(this.state)) this.audio.play('golpe', { rate: isTurbo(this.state) ? 1.12 : 1 });
     this.handle(events);
+  }
+
+  /** E: primero lo que haya que coger; si no, el sitio donde sentarse. */
+  private act(): void {
+    if (!this.audio || this.closeup > 0) return;
+    const at = this.physics.position;
+    const grabbed = grab(this.state, at, this.tuning);
+    this.handle(grabbed.length > 0 ? grabbed : useStation(this.state, at, this.tuning));
   }
 
   private frame(now: number): void {
@@ -222,14 +245,15 @@ export class Game {
     const at = this.physics.position;
     this.previous = at;
     this.physics.props.forEach(({ body }, i) => copyBody(body, (this.propsBefore[i] ??= newTransform())));
-    this.handle(stepDenture(s, input, at, level, this.tuning, STEP));
-    this.handle(step(s, input, surfaceAt(level, at), beat, this.tuning, STEP));
+    this.handle(stepDenture(s, input, at, areaAt(this.level, at), this.tuning, STEP));
+    this.handle(step(s, input, surfaceAt(this.level, at), beat, this.tuning, STEP));
+    this.handle(stepDay(s, this.tuning));
     if (s.phase === 'playing') {
       const { velocity, hardness } = this.physics.move(s.vel, STEP);
       this.handle(stepNurse(s, at, this.tuning, STEP));
       this.physics.moveNurse(s.nurse);
       this.handle(applyCollision(s, velocity, hardness, this.tuning));
-      if (at.x >= level.bathroom.x - 0.1 && Math.abs(at.z) < level.bathroom.halfWidth) this.handle(reachBathroom(s));
+      if (!s.day && at.x >= this.level.bathroom.x - 0.1 && Math.abs(at.z) < this.level.bathroom.halfWidth) this.handle(reachBathroom(s));
     }
     this.physics.step();
   }
@@ -308,12 +332,35 @@ export class Game {
         case 'released':
           this.say('say.released');
           break;
+        case 'accident':
+          audio?.play('charco');
+          this.effects.accident(x, z);
+          this.say('say.accident');
+          break;
+        case 'sit':
+          this.seat = s.day?.activity?.seat ?? null;
+          this.say(`say.sit.${e.station}`);
+          if (e.station === 'breakfast') for (let i = 1; i < activitySeconds(s, 'breakfast', this.tuning) * 2; i++) audio?.play('castanuela', { gain: 0.35, rate: 0.7, delay: i * 0.5 });
+          break;
+        case 'stand':
+          if (e.station === 'toilet') audio?.play('cisterna');
+          if (e.station !== 'bed') this.say(`say.stand.${e.station}`);
+          break;
+        case 'taskDone':
+          audio?.play('tarea', { gain: 0.7 });
+          break;
+        case 'taskFailed':
+          audio?.play('fallo', { gain: 0.8 });
+          this.say('say.task.failed');
+          break;
         case 'bladderWarning':
           this.say('say.bladder');
           break;
         case 'end':
           this.endedAt = this.time;
-          if (e.phase === 'won') audio?.play('cisterna', { delay: 1.5 });
+          if (e.phase === 'planta3') audio?.play('quejido3', { rate: 0.9 });
+          if (e.phase === 'won' && s.day) audio?.play('turbo', { gain: 0.6, rate: 0.8 });
+          else if (e.phase === 'won') audio?.play('cisterna', { delay: 1.5 });
           if (e.phase === 'accident') {
             audio?.play('charco');
             audio?.play('quejido3', { delay: 0.5 });
@@ -363,7 +410,19 @@ export class Game {
     let z = THREE.MathUtils.lerp(this.previous.z, now.z, alpha);
     const sinceEnd = this.time - this.endedAt;
     let seated = 0;
-    if (s.phase === 'won') {
+    if (s.day) {
+      const sitting = s.motion === 'busy';
+      if (this.closeup <= 0) this.seatWeight = THREE.MathUtils.clamp(this.seatWeight + ((sitting ? 1 : -1) * dt) / SIT_DOWN, 0, 1);
+      if (this.seat && this.seatWeight > 0) {
+        const w = THREE.MathUtils.smoothstep(this.seatWeight, 0, 1);
+        x = THREE.MathUtils.lerp(x, this.seat.x, w);
+        z = THREE.MathUtils.lerp(z, this.seat.z, w);
+        seated = THREE.MathUtils.smoothstep(this.seatWeight, 0.5, 1);
+        if (sitting) s.heading = this.seat.heading;
+      }
+      this.swingDoors(now.x, dt);
+      this.updateRooms(now);
+    } else if (s.phase === 'won') {
       // Cruza las puertas de saloon, se gira y se sienta en su trono.
       const u = THREE.MathUtils.smoothstep(sinceEnd, 0, WALK_IN);
       x = THREE.MathUtils.lerp(x, this.hallway.toilet.x, u);
@@ -405,6 +464,33 @@ export class Game {
     this.closeupFresh = false;
   }
 
+  /** Las del baño se apartan al pasar y vuelven solas. */
+  private swingDoors(x: number, dt: number): void {
+    const gap = x - this.level.length;
+    const near = Math.abs(gap) < 0.9 && Math.abs(this.physics.position.z) < this.level.bathroom.halfWidth;
+    const wanted = near ? (this.state.vel.x >= 0 ? 1.3 : -1.3) : 0;
+    this.hallway.doors.forEach((door, i) => (door.rotation.y += ((i ? -wanted : wanted) - door.rotation.y) * (1 - Math.exp(-dt * 7))));
+  }
+
+  private updateRooms(at: Vec2): void {
+    const { rooms } = this.hallway;
+    const { day } = this.state;
+    if (!rooms || !day) return;
+    const zone = zoneAt(this.level, at);
+    for (const [id, sign] of rooms.signs) sign.visible = id !== zone;
+    for (const [id, mark] of rooms.marks) mark.visible = day.activity === null && (id === 'bed' ? tasksDone(day) >= TASKS_NEEDED : day.tasks[id] === 'todo');
+  }
+
+  private lookAhead(at: Vec2): number {
+    return zoneAt(this.level, at) === 'hallway' ? LOOK_AHEAD * this.lookSide : ROOM_AHEAD;
+  }
+
+  /** En el pasillo la cámara casi no cruza; dentro de una habitación sí le sigue. */
+  private focusZ(z: number): number {
+    const W = this.level.halfWidth;
+    return z < -W ? -W * 0.35 + (z + W) * 0.9 : z * 0.35;
+  }
+
   private ragdollTransform(name: string): Transform | null {
     const body = name === 'walker' ? this.physics.walker : this.physics.ragdollBody(name);
     if (body) return copyBody(body, newTransform());
@@ -424,23 +510,34 @@ export class Game {
     const close = s.motion === 'fallen' || s.phase !== 'playing';
     const ease = 1 - Math.exp(-dt * (close ? 4 : 3.2));
     const shift = s.phase === 'playing' ? 0 : RESULT_SHIFT;
-    this.focus.x += (x + (close ? 0 : LOOK_AHEAD) - CAMERA_RIGHT.x * shift - this.focus.x) * ease;
-    this.focus.z += (z * (shift ? 1 : 0.35) - CAMERA_RIGHT.z * shift - this.focus.z) * ease;
+    // Solo cambia de lado si de verdad da media vuelta.
+    if (Math.abs(Math.cos(s.heading)) > 0.8 && s.motion === 'upright') this.lookSide = Math.sign(Math.cos(s.heading));
+    this.focus.x += (x + (close ? 0 : this.lookAhead({ x, z })) - CAMERA_RIGHT.x * shift - this.focus.x) * ease;
+    this.focus.z += ((shift ? z : this.focusZ(z)) - CAMERA_RIGHT.z * shift - this.focus.z) * ease;
     this.cameraDistance += ((close ? CAMERA_NEAR : CAMERA_FAR) - this.cameraDistance) * ease;
     this.camera.position.copy(this.focus).addScaledVector(CAMERA_DIR, this.cameraDistance);
     this.camera.lookAt(this.focus);
-    this.sun.target.position.set(this.focus.x, 0, 0);
-    this.sun.position.set(this.focus.x + 4, 13, 7);
+    const sunZ = this.level.rooms.length > 0 ? this.focus.z : 0;
+    this.sun.target.position.set(this.focus.x, 0, sunZ);
+    this.sun.position.set(this.focus.x + 4, 13, sunZ + 7);
   }
 
   private drawHud(x: number, at: Vec2, sinceEnd: number): void {
     const s = this.state;
     const own = s.items.find((i) => i.denture === 'own');
-    this.hud.update(s, this.tuning, level.bathroom.x - x, this.time, own ? Math.hypot(own.x - at.x, own.z - at.z) : null);
+    this.hud.update(s, this.tuning, this.level.bathroom.x - x, this.time, own ? Math.hypot(own.x - at.x, own.z - at.z) : null, this.goals(at));
     this.hud.placeSpeech(this.project(this.eusebio.headPosition(new THREE.Vector3())));
     this.hud.placeNurseSpeech(this.project(this.residents.nurseHead(new THREE.Vector3())));
     const item = nearestItem(s, at, this.tuning);
-    this.hud.offerItem(item, item ? this.project(new THREE.Vector3(item.x, 0, item.z)) : undefined);
+    const near = item ? null : nearestStation(s, at, this.tuning);
+    if (item) {
+      this.hud.offerAction(item.type === 'denture' ? t(`grab.denture.${item.denture ?? 'own'}`) : t(`grab.${item.type}`), this.project(new THREE.Vector3(item.x, 0, item.z)));
+    } else if (near) {
+      const { id, x: sx, z: sz } = near.station;
+      this.hud.offerAction(near.ready || id === 'toilet' ? t(`station.${id}`) : t(`station.wait.${id}`), this.project(new THREE.Vector3(sx, 0, sz)), near.ready);
+    } else {
+      this.hud.offerAction(null);
+    }
     if (s.motion === 'stumble' && s.phase === 'playing') {
       this.hud.hush();
       const push = { x: -s.fallDir.x, z: -s.fallDir.z };
@@ -456,6 +553,21 @@ export class Game {
       this.resultShown = true;
       this.screens.showResult(s);
     }
+  }
+
+  private goals(at: Vec2): Goals {
+    const { items, day } = this.state;
+    const label = (to: Vec2 | undefined): string => {
+      if (!to) return '';
+      const [dx, dz] = [to.x - at.x, to.z - at.z];
+      const arrow = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? '→' : '←') : dz < 0 ? '↑' : '↓';
+      return `${arrow} ${t('metres', { n: Math.ceil(Math.hypot(dx, dz)) })}`;
+    };
+    const station = (id: Station['id']): Vec2 | undefined => day?.stations.find((p) => p.id === id);
+    return {
+      zone: zoneAt(this.level, at),
+      where: { teeth: label(items.find((i) => i.denture === 'own')), breakfast: label(station('breakfast')), toilet: label(station('toilet')), bed: label(station('bed')) },
+    };
   }
 
   private project(v: THREE.Vector3): ScreenPoint {
@@ -477,7 +589,7 @@ export class Game {
         /** Pulso del reloj en el instante de audio actual, sin descontar latencia. */
         beatAt: (time: number) => game.audio?.clock.beatAt(time),
         tuning: this.tuning,
-        level,
+        level: this.level,
       },
     });
   }

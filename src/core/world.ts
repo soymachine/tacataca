@@ -1,3 +1,4 @@
+import type { DayPlan } from './day';
 import type { Tuning } from './tuning';
 import type { GameState } from './player';
 import { breakStreak } from './rhythm';
@@ -9,12 +10,16 @@ export interface WorldPlan {
   nurse: NursePlan | null;
   /** Sitios donde puede aparecer el vaso con tu dentadura; vacío = ya la llevas puesta. */
   dentureSpots: Vec2[];
+  /** Con plan de día hay tareas y dignidad; sin él, solo el pasillo. */
+  day?: DayPlan;
 }
 
 export interface NursePlan {
   x0: number;
   x1: number;
   z: number;
+  /** No ve lo que quede más al fondo que esto: hay un tabique. */
+  wallZ?: number;
 }
 
 export interface Item extends Vec2 {
@@ -88,6 +93,7 @@ export function holdSeconds(s: GameState, t: Tuning): number {
 
 /** ¿Lo tiene delante y a la vista? */
 export function nurseSees(n: Nurse, at: Vec2, t: Tuning): boolean {
+  if (n.plan.wallZ !== undefined && at.z < n.plan.wallZ) return false;
   const ahead = (at.x - n.x) * n.facing;
   const distance = Math.hypot(at.x - n.x, at.z - n.z);
   return ahead > 0 && distance < t.nurseSight && ahead / distance > Math.cos((t.nurseAngle * Math.PI) / 180);

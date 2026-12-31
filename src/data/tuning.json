@@ -53,5 +53,20 @@
   "nurseSpeedLimit":  { "value": 1.5, "min": 0.5, "max": 4, "step": 0.1, "group": "nurse" },
   "nurseReact":       { "value": 0.4, "min": 0.05, "max": 2, "step": 0.05, "group": "nurse" },
   "nurseHoldSeconds": { "value": 2.6, "min": 0.5, "max": 8, "step": 0.1, "group": "nurse" },
-  "nurseCalmSeconds": { "value": 6, "min": 0, "max": 20, "step": 0.5, "group": "nurse" }
+  "nurseCalmSeconds": { "value": 6, "min": 0, "max": 20, "step": 0.5, "group": "nurse" },
+
+  "dayBladderSeconds": {"value": 130, "min": 30, "max": 400, "step": 5, "group": "day"},
+  "dayBladderStart": {"value": 0.25, "min": 0, "max": 0.95, "step": 0.05, "group": "day"},
+  "breakfastCloses": {"value": 100, "min": 20, "max": 400, "step": 5, "group": "day"},
+  "breakfastSeconds": {"value": 4, "min": 1, "max": 20, "step": 0.5, "group": "day"},
+  "badTeethChew": {"value": 2, "min": 1, "max": 5, "step": 0.25, "group": "day"},
+  "breakfastBladder": {"value": 0.25, "min": 0, "max": 0.9, "step": 0.05, "group": "day"},
+  "toiletSeconds": {"value": 3, "min": 1, "max": 10, "step": 0.5, "group": "day"},
+  "bedSeconds": {"value": 1.2, "min": 0.5, "max": 5, "step": 0.1, "group": "day"},
+  "reachStation": {"value": 1.1, "min": 0.5, "max": 3, "step": 0.1, "group": "day"},
+  "dignityStart": {"value": 0.7, "min": 0.1, "max": 1, "step": 0.05, "group": "day"},
+  "dignityTask": {"value": 0.1, "min": 0, "max": 0.5, "step": 0.05, "group": "day"},
+  "dignityFall": {"value": 0.15, "min": 0, "max": 1, "step": 0.05, "group": "day"},
+  "dignityScolding": {"value": 0.1, "min": 0, "max": 1, "step": 0.05, "group": "day"},
+  "dignityAccident": {"value": 0.35, "min": 0, "max": 1, "step": 0.05, "group": "day"}
 }

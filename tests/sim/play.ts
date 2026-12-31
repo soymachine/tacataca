@@ -3,7 +3,7 @@ import { stepDenture } from '../../src/core/denture';
 import { stepNurse } from '../../src/core/world';
 import { Rng } from '../../src/core/rng';
 import type { Tuning } from '../../src/core/tuning';
-import { level, surfaceAt } from '../../src/data/level';
+import { areaAt, hallwayLevel as level, surfaceAt } from '../../src/data/level';
 import { Physics } from '../../src/game/physics';
 import { decide, type Style } from '../decide';
 
@@ -26,7 +26,7 @@ export function play(seed: number, style: Style, t: Tuning, tapError = 0.03): { 
     }
     const props = physics.props.map(({ body, type }) => ({ type, ...body.translation() }));
     const input = decide({ state: s, position: at, props, length: level.length }, memory, style);
-    stepDenture(s, input, at, level, t, DT);
+    stepDenture(s, input, at, areaAt(level, at), t, DT);
     step(s, input, surfaceAt(level, at), beat, t, DT);
     const { velocity, hardness } = physics.move(s.vel, DT);
     stepNurse(s, at, t, DT);

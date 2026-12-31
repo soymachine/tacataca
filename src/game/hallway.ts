@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import type { Level, PropType } from '../data/level';
+import { backWalls, type Level, type PropType } from '../data/level';
 import { t } from '../ui/i18n';
-import { ball, box, canvasTexture, clay, limb, mesh } from './shapes';
+import { buildRooms, type Rooms } from './rooms';
+import { ball, box, canvasTexture, clay, limb, mesh, signPlane } from './shapes';
 
 const WALL_HEIGHT = 2.7;
 const GREEN = 0x8fbfa4;
@@ -14,6 +15,7 @@ export interface Hallway {
   doors: THREE.Object3D[];
   toilet: { x: number; z: number };
   props: THREE.Object3D[];
+  rooms: Rooms | null;
 }
 
 export function buildHallway(level: Level): Hallway {
@@ -39,20 +41,31 @@ export function buildHallway(level: Level): Hallway {
   floor.castShadow = false;
   group.add(floor);
 
+  const rooms = level.rooms.length > 0 ? buildRooms(level) : null;
   // Pared del fondo: zócalo verde, pasamanos y cuadros. La de delante se recorta.
-  const backWall = box(L + 3, WALL_HEIGHT, 0.2, clay(CREAM));
-  backWall.position.set((L + 3) / 2, WALL_HEIGHT / 2, -W - 0.1);
-  const dado = box(L, 1.05, 0.06, clay(GREEN));
-  dado.position.set(L / 2, 0.525, -W + 0.0);
-  const rail = limb(0.045, L - 0.6, clay(0xa8703f));
-  rail.rotation.z = Math.PI / 2;
-  rail.position.set(L / 2, 1.08, -W + 0.12);
+  if (!rooms) {
+    const backWall = box(L + 3, WALL_HEIGHT, 0.2, clay(CREAM));
+    backWall.position.set((L + 3) / 2, WALL_HEIGHT / 2, -W - 0.1);
+    group.add(backWall);
+  }
+  // El zócalo solo va donde la pared está entera.
+  const whole = rooms ? backWalls(level).filter((w) => !w.low && w.z1 === -W) : [{ x0: 0, x1: L }];
+  for (const w of whole) {
+    const length = Math.min(w.x1, L) - w.x0;
+    const dado = box(length, 1.05, 0.06, clay(GREEN));
+    dado.position.set(w.x0 + length / 2, 0.525, -W);
+    const rail = limb(0.045, length - 0.6, clay(0xa8703f));
+    rail.rotation.z = Math.PI / 2;
+    rail.position.set(w.x0 + length / 2, 1.08, -W + 0.12);
+    group.add(dado, rail);
+  }
+  if (rooms) group.add(rooms.group);
   const curb = box(L + 3, 0.14, 0.2, clay(0x5f927a));
   curb.position.set((L + 3) / 2, 0.07, W + 0.1);
   const startWall = box(0.2, WALL_HEIGHT, W * 2 + 0.4, clay(CREAM));
   startWall.position.set(-0.1, WALL_HEIGHT / 2, 0);
-  group.add(backWall, dado, rail, curb, startWall);
-  for (let x = 4, i = 0; x < L - 2; x += 5.5, i++) group.add(i % 2 ? picture(x, -W + 0.03, i) : roomDoor(x, -W + 0.03, i + 1));
+  group.add(curb, startWall);
+  for (let x = 4, i = 0; x < L - 2; x += 5.5, i++) if (whole.some((w) => x > w.x0 + 0.7 && x < w.x1 - 0.7)) group.add(i % 2 ? picture(x, -W + 0.03, i) : roomDoor(x, -W + 0.03, i + 1));
 
   for (const s of level.surfaces) group.add(s.type === 'carpet' ? carpet(s) : puddle(s));
 
@@ -63,7 +76,7 @@ export function buildHallway(level: Level): Hallway {
     group.add(o);
     return o;
   });
-  return { group, doors, toilet, props };
+  return { group, doors, toilet, props, rooms };
 }
 
 function carpet(s: { x0: number; x1: number; z0: number; z1: number }): THREE.Object3D {
@@ -180,19 +193,6 @@ function picture(x: number, z: number, i: number): THREE.Object3D {
   g.position.set(x, 1.75, z);
   g.rotation.z = Math.sin(i * 5) * 0.05;
   return g;
-}
-
-function signPlane(text: string, w: number, h: number, bg: string, fg: string): THREE.Mesh {
-  const map = canvasTexture(Math.round(w * 320), Math.round(h * 320), (c) => {
-    c.fillStyle = bg;
-    c.fillRect(0, 0, c.canvas.width, c.canvas.height);
-    c.fillStyle = fg;
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.font = `${c.canvas.height * 0.62}px "Bowlby One", sans-serif`;
-    c.fillText(text, c.canvas.width / 2, c.canvas.height * 0.54, c.canvas.width * 0.92);
-  });
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
 }
 
 /** El baño, tratado como lo que es: el paraíso. Devuelve las bisagras. */

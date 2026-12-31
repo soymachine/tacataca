@@ -1,3 +1,4 @@
+import { TASKS, tasksDone } from '../core/day';
 import type { GameState } from '../core/player';
 import { el, keycap } from './dom';
 import { t } from './i18n';
@@ -34,18 +35,22 @@ export class Screens {
     if (s.phase === 'playing') return;
     const stat = (label: string, value: string): HTMLElement => el('li', '', el('span', '', label), el('strong', '', value));
     this.result.dataset.phase = s.phase;
+    const d = s.day;
+    const ending = d && s.phase === 'won' ? (tasksDone(d) === TASKS.length ? 'day.perfect' : 'day.won') : s.phase;
     this.result.replaceChildren(
       el('div', 'card',
-        el('h2', '', t(`${s.phase}.title`)),
-        el('p', '', t(`${s.phase}.text`)),
+        el('h2', '', t(`${ending}.title`)),
+        el('p', '', t(`${ending}.text`)),
         el('ul', 'stats',
+          ...(d ? [stat(t('result.tasks'), `${tasksDone(d)}/${TASKS.length}`), stat(t('result.dignity'), `${Math.round(d.dignity * 100)} %`)] : []),
+          ...(d?.accidents ? [stat(t('result.accidents'), String(d.accidents))] : []),
           stat(t('result.time'), `${s.time.toFixed(1)} s`),
           stat(t('result.bones'), String(s.stats.falls)),
           stat(t('result.saves'), String(s.stats.saves)),
           stat(t('result.denture'), t(`denture.${s.denture}`)),
           ...(s.stats.scoldings ? [stat(t('result.scoldings'), String(s.stats.scoldings))] : []),
           stat(t('result.streak'), String(s.stats.bestStreak))),
-        el('p', 'again', keycap(t('keyRestart'), t('padRestart')), t('result.again'))),
+        el('p', 'again', keycap(t('keyRestart'), t('padRestart')), t(d ? 'result.againDay' : 'result.again'))),
     );
     this.result.classList.add('show');
   }

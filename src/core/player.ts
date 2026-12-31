@@ -1,5 +1,6 @@
 import { Rng } from './rng';
 import { breakStreak, createRhythm, missedBeat, tap, type RhythmState } from './rhythm';
+import { createDay, type Day } from './day';
 import { dealDenture } from './denture';
 import { surfaceDrain, type Tuning } from './tuning';
 import { BONES, type BoneId, type Denture, type GameEvent, type Motion, type Phase, type PlayerInput, type Support, type Surface, type Vec2 } from './types';
@@ -35,6 +36,8 @@ export interface GameState {
   dentureLoose: number;
   items: Item[];
   nurse: Nurse | null;
+  /** Tareas y dignidad; `null` en el pasillo suelto. */
+  day: Day | null;
   stats: { falls: number; saves: number; bestStreak: number; scoldings: number };
 }
 
@@ -55,7 +58,7 @@ export function createGame(seed: number, t: Tuning, world: WorldPlan = EMPTY_WOR
     heading: 0,
     gait: 0,
     balance: 1,
-    bladder: t.bladderStart,
+    bladder: world.day ? t.dayBladderStart : t.bladderStart,
     bladderWarned: false,
     bones: [],
     fallDir: { x: 0, z: 0 },
@@ -70,6 +73,7 @@ export function createGame(seed: number, t: Tuning, world: WorldPlan = EMPTY_WOR
     dentureLoose: 0,
     items: [...world.items.map((item) => ({ ...item })), ...(own ? [{ type: 'denture' as const, denture: 'own' as const, ...own }] : [])],
     nurse: world.nurse && createNurse(world.nurse),
+    day: world.day ? createDay(world.day, t) : null,
     stats: { falls: 0, saves: 0, bestStreak: 0, scoldings: 0 },
   };
 }
@@ -124,6 +128,10 @@ export function step(s: GameState, input: PlayerInput, surface: Surface, beatTim
         // La bronca, al menos, sirve para descansar.
         s.balance = 1;
       }
+      break;
+    case 'busy':
+      // Lo que hace sentado lo lleva `stepDay`.
+      s.vel = { x: 0, z: 0 };
       break;
     case 'gettingUp':
       s.vel = { x: 0, z: 0 };
@@ -256,7 +264,9 @@ function fall(s: GameState, t: Tuning, events: GameEvent[]): void {
 }
 
 function fillBladder(s: GameState, rushing: boolean, t: Tuning, dt: number, events: GameEvent[]): void {
-  s.bladder = Math.min(1, s.bladder + (dt / t.bladderSeconds) * (rushing ? t.bladderRushFactor : 1));
+  if (s.day?.activity?.id === 'toilet') return;
+  const seconds = s.day ? t.dayBladderSeconds : t.bladderSeconds;
+  s.bladder = Math.min(1, s.bladder + (dt / seconds) * (rushing ? t.bladderRushFactor : 1));
   if (!s.bladderWarned && s.bladder >= BLADDER_WARNING) {
     s.bladderWarned = true;
     events.push({ type: 'bladderWarning' });
@@ -267,6 +277,12 @@ function fillBladder(s: GameState, rushing: boolean, t: Tuning, dt: number, even
     s.bladder = 0;
     s.bladderWarned = false;
     events.push({ type: 'diaperUsed' });
+  } else if (s.day) {
+    // En un día entero no se acaba el mundo: se paga en dignidad.
+    s.day.accidents++;
+    s.bladder = 0;
+    s.bladderWarned = false;
+    events.push({ type: 'accident' });
   } else {
     events.push(...end(s, 'accident'));
   }

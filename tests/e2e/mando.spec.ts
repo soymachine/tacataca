@@ -43,7 +43,7 @@ const until = (page: Page, condition: () => boolean) => page.waitForFunction(con
 
 test.beforeEach(async ({ page }) => {
   await plug(page);
-  await page.goto('./?debug&seed=7');
+  await page.goto('./?debug&seed=7&pasillo');
   await page.locator('.how').waitFor();
   await press(page, 0);
   await page.locator('.title').waitFor({ state: 'hidden' });
