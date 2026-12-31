@@ -10,6 +10,8 @@
     {"id": "quejido2", "seconds": 0.8, "format": "mp3", "trim": true, "prompt": "Short startled yelp of an elderly man losing his balance, wordless rising 'uy-uy', cartoon comedy, dry"},
     {"id": "quejido3", "seconds": 1.5, "format": "mp3", "trim": true, "prompt": "Long resigned sigh and grumble of a stubborn elderly man, wordless, comedic, dry"},
     {"id": "paso", "source": true, "seconds": 0.5, "format": "wav", "trim": true, "trimAt": 0.4, "prompt": "Single soft shuffling footstep of a felt house slipper dragging on a tiled floor, dry, close, quiet, one step only"},
+    {"id": "paso-goma", "source": true, "seconds": 3, "format": "wav", "trim": true, "prompt": "Six separate slow footsteps, soft rubber-soled slippers on a tiled floor, each one a short clean gentle tap, silence between steps, close and dry, no dragging, no shuffling, no scraping, no reverb"},
+    {"id": "paso-suela", "source": true, "seconds": 3, "format": "wav", "trim": true, "prompt": "Six separate slow footsteps of an old man in soft leather house shoes on linoleum, light rounded heel tap with a small warm knock, silence between steps, close and dry, no dragging, no sliding, no reverb"},
     {"id": "choque", "seconds": 0.7, "format": "wav", "trim": true, "prompt": "Aluminium walking frame bumping into furniture, single clumsy clunk with a short metal rattle, comedic, dry, immediate attack"},
     {"id": "fallo", "seconds": 0.5, "format": "wav", "trim": true, "prompt": "Short comedic failure sound, deflated low muted trumpet blip, one note, dry, immediate attack"},
     {"id": "turbo", "seconds": 1, "format": "mp3", "trim": true, "prompt": "Short triumphant Spanish bullfight trumpet fanfare flourish, rising, comedic, energetic, one phrase"},

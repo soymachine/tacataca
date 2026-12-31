@@ -139,5 +139,25 @@
     "seconds": 30,
     "date": "2026-12-31T11:53:28.991Z",
     "requestId": "01a2cbf2-95ad-7641-8494-557a9d7affed"
+  },
+  {
+    "id": "paso-goma",
+    "file": "assets/source/paso-goma.wav",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Six separate slow footsteps, soft rubber-soled slippers on a tiled floor, each one a short clean gentle tap, silence between steps, close and dry, no dragging, no shuffling, no scraping, no reverb",
+    "seconds": 3,
+    "date": "2026-12-31T12:22:59.113Z",
+    "requestId": "01a2cc0d-a805-7270-b37c-f87b6b36b924",
+    "trimmedMs": 613
+  },
+  {
+    "id": "paso-suela",
+    "file": "assets/source/paso-suela.wav",
+    "model": "elevenlabs/sound-effects/v3",
+    "prompt": "Six separate slow footsteps of an old man in soft leather house shoes on linoleum, light rounded heel tap with a small warm knock, silence between steps, close and dry, no dragging, no sliding, no reverb",
+    "seconds": 3,
+    "date": "2026-12-31T12:23:01.466Z",
+    "requestId": "01a2cc0d-b215-7590-86f5-285434d47dd4",
+    "trimmedMs": 436
   }
 ]
