@@ -55,6 +55,11 @@ export interface PoseInput {
   /** Segundos desde el último golpe de andador. */
   sinceTap: number;
   sinceRecover: number;
+  /** Segundos desde que le crujió la rodilla y desde el último gas. */
+  sinceKnee: number;
+  sinceGas: number;
+  /** 0 despierto, 1 dormido de pie. */
+  asleep: number;
   time: number;
   /** 0 de pie, 1 sentado en el trono. */
   seated: number;
@@ -152,7 +157,7 @@ export class Eusebio {
     }
   }
 
-  private pose({ state: s, rushing, speed, beat, sinceTap, sinceRecover, time, seated, showing }: PoseInput): void {
+  private pose({ state: s, rushing, speed, beat, sinceTap, sinceRecover, sinceKnee, sinceGas, asleep, time, seated, showing }: PoseInput): void {
     const { rig } = this;
     rig.reset();
     const turbo = isTurbo(s);
@@ -174,6 +179,26 @@ export class Eusebio {
     let headRoll = roll * 0.2;
     const bob = Math.abs(Math.cos(cycle)) * moving * (turbo ? 0.045 : rushing ? 0.03 : 0.015);
     rig.hips.y += bob - CROUCH - urge * 0.02;
+
+    // La rodilla cede un momento y se endereza.
+    const buckle = Math.exp(-sinceKnee * 3) * Math.min(1, sinceKnee * 12);
+    rig.hips.y -= buckle * 0.09;
+    roll += buckle * 0.22;
+    // Saca el trasero y da un respingo.
+    const poot = Math.exp(-sinceGas * 3.5) * Math.min(1, sinceGas * 14);
+    pitch += poot * 0.35;
+    headPitch -= poot * 0.3;
+    rig.hips.y += poot * 0.05;
+
+    if (asleep > 0) {
+      // Dormido sobre el andador: la barbilla cae y el cuerpo respira despacio.
+      const breath = Math.sin(time * 2.4);
+      pitch += asleep * (0.16 + 0.04 * breath);
+      roll += asleep * 0.05 * Math.sin(time * 0.9);
+      headPitch = THREE.MathUtils.lerp(headPitch, 0.62 + 0.07 * breath, asleep);
+      headRoll += asleep * 0.16;
+      rig.hips.y -= asleep * 0.03;
+    }
 
     if (windmill) {
       // Inclinación hacia la caída, pasada a los ejes de Eusebio.
@@ -230,8 +255,8 @@ export class Eusebio {
     const chew = showing ? 0.35 + 0.35 * Math.sin(time * 11) : 0;
     // La enorme castañetea antes de salir volando.
     const rattle = s.dentureLoose > 0.4 ? s.dentureLoose * (0.5 + 0.5 * Math.sin(time * 45)) : 0;
-    const open = Math.min(1, scream + chew + rattle + seated * 0.35 + (fast ? 0.35 : 0) + this.voice.open(time) * 0.6 + urge * 0.35 * Math.abs(Math.sin(time * 9)));
-    this.showMouth(s.denture, open, Math.max(scream, seated, urge * 0.6, showing ? 0.8 : 0));
+    const open = Math.min(1, scream + chew + rattle + seated * 0.35 + asleep * (0.3 + 0.2 * Math.sin(time * 2.4)) + (fast ? 0.35 : 0) + this.voice.open(time) * 0.6 + urge * 0.35 * Math.abs(Math.sin(time * 9)));
+    this.showMouth(s.denture, open, Math.max(scream, seated, urge * 0.6, showing ? 0.8 : 0, poot));
   }
 
   /** Las bocas cuelgan de la cabeza; solo se ve la de la dentadura puesta. */

@@ -44,7 +44,7 @@ export class Hud {
   private readonly rescueKey = this.rescueKeys.firstElementChild as HTMLElement;
   private readonly muted = el('div', 'muted', t('soundBlocked'));
   private readonly rescue = el('div', 'rescue', this.arrow, el('div', 'rescue-label', this.rescueKeys, el('span', '', t('push'))));
-  private readonly speech = el('div', 'speech');
+  private readonly speech = el('div', 'speech mine');
   /** Bocadillos de los demás, cada uno de su color. */
   private readonly voices = { nurse: voice('nurse'), virtudes: voice('virtudes'), borja: voice('borja') };
   private readonly duelTime = el('i');

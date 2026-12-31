@@ -3,6 +3,7 @@ import { breakStreak, createRhythm, missedBeat, tap, type RhythmState } from './
 import { createBorja, type Borja } from './borja';
 import { createDay, type Day } from './day';
 import { dealDenture } from './denture';
+import { createQuirks, stirQuirks, type Quirks } from './quirks';
 import { surfaceDrain, type Tuning } from './tuning';
 import { BONES, type BoneId, type Denture, type GameEvent, type Motion, type Phase, type PlayerInput, type Support, type Surface, type Vec2 } from './types';
 import { createVirtudes, type Virtudes } from './virtudes';
@@ -42,6 +43,8 @@ export interface GameState {
   day: Day | null;
   virtudes: Virtudes | null;
   borja: Borja | null;
+  /** Cosas de la edad; `null` en el pasillo suelto. */
+  quirks: Quirks | null;
   stats: { falls: number; saves: number; bestStreak: number; scoldings: number; duels: number; duelsWon: number; borjaCaught: number };
 }
 
@@ -80,6 +83,7 @@ export function createGame(seed: number, t: Tuning, world: WorldPlan = EMPTY_WOR
     day: world.day ? createDay(world.day, t) : null,
     virtudes: world.virtudes ? createVirtudes(world.virtudes, seed) : null,
     borja: world.borja ? createBorja(world.borja, t) : null,
+    quirks: world.day ? createQuirks(seed, t) : null,
     stats: { falls: 0, saves: 0, bestStreak: 0, scoldings: 0, duels: 0, duelsWon: 0, borjaCaught: 0 },
   };
 }
@@ -153,6 +157,7 @@ export function step(s: GameState, input: PlayerInput, surface: Surface, beatTim
 
 export function tapWalker(s: GameState, beatTime: number, t: Tuning): GameEvent[] {
   if (s.phase !== 'playing' || s.motion !== 'upright') return [];
+  stirQuirks(s);
   if (!hasWalker(s)) return [{ type: 'noWalker', reason: s.support === 'cane' ? 'cane' : 'wrist' }];
   const hadTurbo = isTurbo(s);
   const result = tap(s.rhythm, beatTime, t);

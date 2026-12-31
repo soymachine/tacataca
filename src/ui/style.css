@@ -82,6 +82,8 @@ body[data-device=gamepad] .for-keyboard, body:not([data-device=gamepad]) .for-ga
 .speech.show { opacity: 1; animation: say .22s cubic-bezier(.3, 1.8, .5, 1); }
 @keyframes say { from { transform: translate(-50%, -80%) scale(.5); } }
 
+/* Las batallitas también son largas. */
+.speech.mine { max-width: min(400px, 80vw); width: max-content; white-space: normal; text-align: center; }
 /* Los insultos pueden ser largos: que quepan. */
 .speech.virtudes, .speech.borja { max-width: min(330px, 70vw); width: max-content; white-space: normal; text-align: center; }
 .speech.virtudes, .speech.virtudes::after { background: #ecd9f7; }

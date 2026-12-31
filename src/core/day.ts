@@ -1,4 +1,5 @@
 import type { GameState } from './player';
+import { digest } from './quirks';
 import { breakStreak } from './rhythm';
 import type { Tuning } from './tuning';
 import type { GameEvent, Vec2 } from './types';
@@ -105,6 +106,7 @@ export function stepDay(s: GameState, t: Tuning): GameEvent[] {
       // El café con leche pasa factura.
       s.bladder = Math.min(0.99, s.bladder + t.breakfastBladder);
       finish('breakfast');
+      digest(s, t);
     }
     events.push({ type: 'stand', station: d.activity.id });
     d.activity = null;
