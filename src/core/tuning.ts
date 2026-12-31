@@ -98,6 +98,19 @@ export interface Tuning {
   borjaScare: number;
   borjaHeadStart: number;
   dignityBorja: number;
+
+  storyAfter: number;
+  storyLineSeconds: number;
+  snoreSeconds: number;
+  kneeFrom: number;
+  kneeSpread: number;
+  rainDelay: number;
+  gasFrom: number;
+  gasSpread: number;
+  gasAfterBreakfast: number;
+  gasCalm: number;
+  quirkGap: number;
+  witnessReach: number;
 }
 
 export function surfaceDrain(surface: Surface, t: Tuning): number {

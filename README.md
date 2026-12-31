@@ -4,6 +4,8 @@ Llegar al baño nunca fue tan épico. Comedia de supervivencia en 3D para navega
 
 Hoy se juega un lunes completo (fase 2): recuperar los dientes, desayunar y llegar al baño. Con dos recados de tres ya puedes echarte la siesta. Por el camino están Remedios, Doña Virtudes y Borja.
 
+Si Eusebio se queda quieto, cuenta una batallita y se duerme de pie. La rodilla le avisa de que va a llover, y el desayuno tiene consecuencias.
+
 ```bash
 npm install
 npm run dev

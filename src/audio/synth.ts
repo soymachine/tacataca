@@ -60,6 +60,10 @@ export function synthBank(ctx: BaseAudioContext) {
   const paso = lp();
   const choque = lp();
   const charco = lp();
+  const labios = lp();
+  const nariz = lp();
+  const lluvia = lp();
+  let vuelta = 0;
   return {
     golpe: render(ctx, 0.22, (t, n) =>
       1.2 * sine(95 + 90 * decay(t, 60), t) * decay(t, 26) + 0.5 * sine(1870, t) * decay(t, 45) + 0.3 * sine(2930, t) * decay(t, 60) + n * 0.6 * decay(t, 160)),
@@ -99,6 +103,26 @@ export function synthBank(ctx: BaseAudioContext) {
       for (const at of [0, 0.06, 0.12]) if (t >= at) v += (sine(1500, t - at) * 0.6 + n * 0.5) * decay(t - at, 90);
       return v;
     }, 41),
+    // Trompetilla: un zumbido grave que se afloja y tartamudea al final.
+    pedo: render(ctx, 0.75, (t, n) => {
+      const u = t / 0.75;
+      vuelta = (vuelta + (118 - 42 * u + 16 * sine(9 + 8 * u, t) + n * 14) / ctx.sampleRate) % 1;
+      const flap = vuelta < 0.38 ? Math.sin((Math.PI * vuelta) / 0.38) : -0.25;
+      const stutter = u > 0.55 ? 0.55 + 0.45 * Math.sign(sine(17, t)) : 1;
+      return labios(flap * 2.4 + n * 0.5, 0.22) * stutter * Math.min(1, t * 60) * (1 - u) ** 0.5;
+    }, 51),
+    ronquido: render(ctx, 1.7, (t, n) => {
+      // Coge aire con ruido y lo suelta silbando.
+      const inhale = t < 0.95 ? Math.sin((Math.PI * t) / 0.95) ** 1.5 : 0;
+      const rattle = 0.35 + 0.65 * Math.max(0, sine(31, t)) ** 2;
+      const exhale = t > 1.05 ? Math.sin((Math.PI * (t - 1.05)) / 0.65) : 0;
+      return 5 * nariz(n, 0.09) * inhale * rattle + (0.1 * sine(1150 - 260 * t, t) + n * 0.03) * exhale;
+    }, 61),
+    lluvia: render(ctx, 7, (t, n) => {
+      const fade = Math.min(1, t / 1.5) * Math.min(1, (7 - t) / 2.5);
+      const drop = Math.abs(n) > 0.9985 ? n * 1.6 : 0;
+      return (1.1 * lluvia(n, 0.3) * (0.85 + 0.15 * sine(0.7, t)) + drop) * fade * 0.6;
+    }, 71),
     charco: render(ctx, 1.6, (t, n) => 3 * charco(n, 0.3) * (0.5 + 0.5 * sine(11, t)) * Math.sin((Math.PI * t) / 1.6) * 0.5, 31),
   };
 }
