@@ -25,7 +25,7 @@ const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const save = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + '\n');
 
 const { model, pricePerSecondUSD, items } = json(join(import.meta.dirname, 'sfx.json'));
-/** Los de `source` no van al juego: son materia prima para sacar variaciones (vary-steps.mjs). */
+/** Los de `source` no van al juego: son materia prima para recortar (cut-steps.mjs). */
 const fileOf = (item) => (item.source ? `assets/source/${item.id}.${item.format}` : `public/sfx/${item.id}.${item.format}`);
 const pending = items.filter((item) => !existsSync(join(root, fileOf(item))));
 const seconds = pending.reduce((sum, item) => sum + item.seconds, 0);
