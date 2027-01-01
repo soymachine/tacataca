@@ -107,6 +107,7 @@ export function App({ recuerdo }: { recuerdo: Recuerdo | null }) {
       </TabsContent>
       {abierta && !borrador && (
         <Ficha
+          key={abierta.id}
           tarjeta={abierta}
           almacen={almacen}
           cerrar={() => ir('tablero')}

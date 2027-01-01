@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   type Area, type Campos, type Estado, type Novedad, type Principal, type Tarjeta,
-  encargadaHasta, fusionHasta, leerArea, leerPrincipal, leerTarjeta, nombreCorto, nombreEstado, seEncarga, seFusiona,
+  DUENO, VISITANTE, avisoArrancando, encargadaHasta, fusionHasta, leerArea, leerPrincipal, leerTarjeta, nombreCorto, nombreEstado, seEncarga, seFusiona,
 } from './datos';
 import { type Orden, disparar } from './encargo';
 
-const DUENO = 'Dani';
 type Paso = { texto: string; deshacer: () => Promise<void> };
 export type Conexion = 'abriendo' | 'lista' | 'tarda' | 'sin-base' | 'cortada';
 
@@ -33,7 +32,7 @@ function porque(e: unknown): string {
 
 export function useAlmacen() {
   const [db, setDb] = useState<BaseDatos | null>(null);
-  const [quien, setQuien] = useState('Visitante');
+  const [quien, setQuien] = useState(VISITANTE);
   const [conexion, setConexion] = useState<Conexion>('abriendo');
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
@@ -148,6 +147,9 @@ export function useAlmacen() {
         apilar(aviso, async () => {
           const hoy = await leer(id);
           if (!hoy) throw new Aviso('No se puede deshacer: la tarjeta ya no existe.');
+          if (!claves.length && (llamando.current.has(`avisar:${id}`) || hoy.tarjeta.avisada >= tocado)) {
+            throw new Aviso('No se deshace: ya se ha avisado a un agente para que lo lea.');
+          }
           if (claves.some((k) => hoy.tarjeta[k] !== campos[k])) {
             throw new Aviso('No se deshace: otra sesión ha cambiado esa tarjeta después.');
           }
@@ -158,6 +160,8 @@ export function useAlmacen() {
               ? { novedades: hoy.tarjeta.novedades.filter((n) => !(n.f === novedad.f && n.q === novedad.q && n.t === novedad.t)) }
               : {}),
           });
+          // Sin el comentario, el fallo al avisar ya no viene a cuento.
+          if (!claves.length) setPedidos(({ [`avisar:${id}`]: _, ...resto }) => resto);
         });
         return true;
       });
@@ -185,7 +189,7 @@ export function useAlmacen() {
         setMoviendo(({ [t.id]: _, ...resto }) => resto);
       },
       /** Llama a la tarea una sola vez y, solo si arranca, lo apunta en la tarjeta. */
-      pedir: async (t: Tarjeta, orden: Orden): Promise<void> => {
+      pedir: async (t: Tarjeta, orden: Exclude<Orden, 'avisar'>): Promise<void> => {
         const clave = `${orden}:${t.id}`;
         const no = orden === 'encargar' ? 'No se ha encargado' : 'No se ha pedido la fusión';
         if (!mcp || llamando.current.has(clave)) return;
@@ -197,6 +201,7 @@ export function useAlmacen() {
           const hoy = (await enCola(() => leer(t.id)))?.tarjeta;
           if (!hoy) throw new Aviso(`${no}: la tarjeta ya no existe.`);
           if (fusionHasta(hoy, Date.now())) throw new Aviso(`${no}: su fusión ya está en marcha.`);
+          if (avisoArrancando(hoy, Date.now())) throw new Aviso(`${no}: hay un agente arrancando con tu comentario.`);
           if (orden === 'encargar') {
             if (!seEncarga(hoy.estado)) throw new Aviso(`${no}: la tarjeta está en «${nombreEstado(hoy.estado)}».`);
             if (encargadaHasta(hoy, Date.now())) throw new Aviso(`${no}: ya se encargó hace menos de media hora.`);
@@ -238,6 +243,35 @@ export function useAlmacen() {
           llamando.current.delete(clave);
         }
       },
+      /** Abre una sesión que lea los comentarios ya guardados. Devuelve su enlace si todo ha ido bien; si no, lo cuenta en `pedidos`. */
+      avisar: async (t: Tarjeta): Promise<string | null> => {
+        const clave = `avisar:${t.id}`;
+        if (!mcp || llamando.current.has(clave)) return null;
+        llamando.current.add(clave);
+        const pon = (e: Pedido | null): void => setPedidos(({ [clave]: _, ...resto }) => (e ? { ...resto, [clave]: e } : resto));
+        pon({ fase: 'llamando', texto: '' });
+        try {
+          const r = await disparar(mcp, 'avisar', t.id);
+          if (r.fase !== 'arranca') {
+            pon(r);
+            return null;
+          }
+          try {
+            // Ni «enlace», ni columna, ni rama: el agente nuevo mira ahí quién llevaba la tarjeta.
+            await enCola(() => {
+              const f = new Date().toISOString();
+              return ref(t.id).update({ avisada: f, enlaceAviso: r.sesion, tocado: f });
+            });
+            pon(null);
+            return r.sesion;
+          } catch {
+            pon({ fase: 'sin-apuntar', enlace: r.sesion, texto: 'El agente ha arrancado, pero no se ha podido apuntar en la tarjeta. No lo avises otra vez.' });
+            return null;
+          }
+        } finally {
+          llamando.current.delete(clave);
+        }
+      },
       anotar: (t: Tarjeta, nota: string) => cambiar(t.id, {}, 'Novedad apuntada', nota),
       borrar: (t: Tarjeta) =>
         intenta(async () => {
@@ -262,6 +296,6 @@ export function useAlmacen() {
   );
   // Se fusiona de una en una: dos a la vez se pisarían en la rama principal.
   const fusionando = tarjetas.find((t) => fusionHasta(t, ahora) !== null || pedidos[`fusionar:${t.id}`]?.fase === 'llamando') ?? null;
-  return { conexion, ahora, mcp, pedidos, fusionando, tarjetas: vistas, areas, principal, acciones, deshacer, ultimo: pila.at(-1)?.texto ?? null };
+  return { conexion, ahora, puedeAvisar: Boolean(mcp) && quien === DUENO, mcp, pedidos, fusionando, tarjetas: vistas, areas, principal, acciones, deshacer, ultimo: pila.at(-1)?.texto ?? null };
 }
 export type Almacen = ReturnType<typeof useAlmacen>;

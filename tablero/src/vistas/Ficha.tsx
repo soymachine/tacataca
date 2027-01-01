@@ -2,11 +2,10 @@ import { useState } from 'react';
 import { AlarmClock, GitFork, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import type { Almacen } from '@/lib/almacen';
 import { ESTADOS, type Estado, type Tarjeta, fecha, momento, parada } from '@/lib/datos';
 import { Adjuntos } from './Adjuntos';
+import { Comentar } from './Comentar';
 import { Elegir } from './Elegir';
 import { Pedir } from './Pedir';
 import { Tipo } from './Tablero';
@@ -68,18 +67,7 @@ export function Ficha({ tarjeta: t, almacen, cerrar, abrir, editar, derivar }: {
         </dl>
         <section className="grid gap-3">
           <h3 className="text-lg font-extrabold">Novedades</h3>
-          <form
-            className="grid gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const texto = nota.trim();
-              if (texto) void acciones.anotar(t, texto).then((ok) => ok && setNota(''));
-            }}
-          >
-            <Label htmlFor="nota" className="sr-only">Apuntar una novedad</Label>
-            <Textarea id="nota" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Apuntar una novedad" className="min-h-12 text-base md:text-base" />
-            {nota.trim() && <Button type="submit" className="h-11 justify-self-start">Apuntar</Button>}
-          </form>
+          <Comentar tarjeta={t} almacen={almacen} nota={nota} setNota={setNota} cerrar={cerrar} />
           <ol className="grid gap-3">
             {novedades.map((n, i) => (
               <li key={`${n.f}-${i}`} className="border-t pt-2.5">

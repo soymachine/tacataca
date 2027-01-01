@@ -1,6 +1,7 @@
-/** Los botones que llaman a un agente: cada uno dispara una tarea programada de la cuenta de Dani, que abre una sesión nueva. */
+/** Lo que llama a un agente: dispara una tarea programada de la cuenta de Dani, que abre una sesión nueva. Avisar usa la misma tarea que encargar. */
 const TAREAS = {
   encargar: { id: 'trig_01U6TE46pHbEQ3fBg8XKywYV', mensaje: 'Tarjeta' },
+  avisar: { id: 'trig_01U6TE46pHbEQ3fBg8XKywYV', mensaje: 'Comentario' },
   fusionar: { id: 'trig_01WzrreixGvr9TZq2cHNjEsZ', mensaje: 'Fusionar' },
 } as const;
 export type Orden = keyof typeof TAREAS;

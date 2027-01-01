@@ -41,6 +41,9 @@ export type Tarjeta = Campos & {
   /** Cuándo se pulsó «Dar por buena y fusionar», y la sesión que lo hace. El agente los vacía si no puede fusionar. */
   fusion: string;
   enlaceFusion: string;
+  /** Cuándo se avisó a un agente de un comentario por última vez, y la sesión que se abrió. */
+  avisada: string;
+  enlaceAviso: string;
 };
 export type Area = { id: string; nombre: string; hay: string[]; falta: string[]; orden: number };
 export type Principal = { rama: string; entradas: { f: string; t: string }[] };
@@ -76,6 +79,8 @@ export function leerTarjeta(id: string, d: Crudo): Tarjeta {
     encargada: texto(d.encargada),
     fusion: texto(d.fusion),
     enlaceFusion: texto(d.enlaceFusion),
+    avisada: texto(d.avisada),
+    enlaceAviso: texto(d.enlaceAviso),
   };
 }
 export const leerArea = (id: string, d: Crudo): Area => ({
@@ -116,15 +121,27 @@ export const rutaAdjunto = (a: Adjunto): string => `/_blob/${a.id}`;
 
 /** Media hora de margen para que el agente arranque y ponga la tarjeta en curso. */
 const MARGEN = 30 * 60_000;
-function margen(f: string, ahora: number): number | null {
-  const fin = momento(f) + MARGEN;
+function margen(f: string, ahora: number, dura = MARGEN): number | null {
+  const fin = momento(f) + dura;
   // Una fecha muy adelantada es un error, no un encargo.
-  return fin > ahora && fin - ahora < 2 * MARGEN ? fin : null;
+  return fin > ahora && fin - ahora < 2 * dura ? fin : null;
 }
 /** Hasta cuándo no se puede volver a encargar, o null si ya se puede. */
 export const encargadaHasta = (t: Tarjeta, ahora: number): number | null => margen(t.encargada, ahora);
 /** Hasta cuándo se da por hecho que su fusión sigue en marcha, o null. */
 export const fusionHasta = (t: Tarjeta, ahora: number): number | null => (t.estado === 'revisar' ? margen(t.fusion, ahora) : null);
+/** Con quién firma la página. Cualquier otra firma es de un agente. */
+export const DUENO = 'Dani';
+export const VISITANTE = 'Visitante';
+/** El agente avisado está arrancando: hasta diez minutos, o hasta que un agente escriba detrás del comentario. */
+export function avisoArrancando(t: Tarjeta, ahora: number): boolean {
+  if (margen(t.avisada, ahora, 10 * 60_000) === null) return false;
+  const suya = (q: string): boolean => q === DUENO || q === VISITANTE;
+  const comentario = t.novedades.map((n) => suya(n.q) && momento(n.f) <= momento(t.avisada)).lastIndexOf(true);
+  return !t.novedades.slice(comentario + 1).some((n) => !suya(n.q));
+}
+/** Donde ya hay faena hecha, un comentario suele ser para que alguien siga. */
+export const avisaDeSerie = (e: Estado): boolean => e === 'curso' || e === 'revisar';
 /** Solo lo que espera revisión y está en una rama que no es la principal. */
 export const seFusiona = (t: Tarjeta, p: Principal | null): boolean =>
   t.estado === 'revisar' && Boolean(p?.rama && t.rama) && t.rama !== p?.rama;

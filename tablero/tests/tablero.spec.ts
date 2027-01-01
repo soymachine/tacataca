@@ -427,3 +427,146 @@ test('fusionar: los fallos no apuntan nada y otra rama no se cuela', async ({ pa
   await fusionar(p2);
   await expect(p2.getByRole('alert')).toContainText('no fusionará');
 });
+
+const casilla = (page: Page) => page.getByLabel('Avisar a un agente al guardar');
+const comentar = async (page: Page, texto: string, boton: string): Promise<void> => {
+  await page.getByLabel('Apuntar una novedad').fill(texto);
+  await page.getByRole('button', { name: boton, exact: true }).click();
+};
+
+test('comentar y avisar: guarda, llama una vez, lo apunta y espera respuesta', async ({ page }) => {
+  await page.clock.install();
+  await abrir(page, 'bien', '#t-gestos');
+  await expect(casilla(page)).toBeChecked();
+  const antes = await leer(page, 'tarjetas/gestos');
+  await page.getByLabel('Apuntar una novedad').fill('Que muevan más las cejas.');
+  await expect(page.getByRole('button', { name: 'Apuntar y avisar' })).toBeVisible();
+  await page.getByRole('button', { name: 'Apuntar y avisar' }).scrollIntoViewIfNeeded();
+  await foto(page, 'avisar-casilla');
+  await page.getByRole('button', { name: 'Apuntar y avisar' }).click();
+  await page.clock.runFor(1000);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Abrir su conversación' })).toHaveAttribute('href', 'https://claude.ai/code/session_01Prueba');
+  expect(await llamadas(page)).toEqual([
+    ['Claude Code Remote', 'fire_trigger', { trigger_id: 'trig_01U6TE46pHbEQ3fBg8XKywYV', text: 'Comentario: tarjetas/gestos' }, { cache: false }],
+  ]);
+  const d = await leer(page, 'tarjetas/gestos');
+  const { avisada, enlaceAviso, tocado, novedades, ...resto } = d;
+  const { tocado: _t, novedades: viejas, ...igual } = antes;
+  expect(resto).toEqual(igual);
+  expect(avisada && tocado).toBeTruthy();
+  expect(enlaceAviso).toBe('https://claude.ai/code/session_01Prueba');
+  expect(novedades).toEqual([...viejas, { f: expect.any(String), q: 'Dani', t: 'Que muevan más las cejas.' }]);
+  await expect(tar(page, 'gestos')).toContainText('el agente está arrancando');
+  await foto(page, 'avisar-tablero');
+  await tar(page, 'gestos').click();
+  await expect(page.getByRole('dialog')).toContainText('Comentario enviado, el agente está arrancando');
+  await expect(casilla(page)).toBeChecked();
+  // Un cambio de la página no es una respuesta; lo que escribe un agente, sí.
+  await otra(page, 'tarjetas/gestos', { novedades: [...novedades, { f: new Date().toISOString(), q: 'Dani', t: 'Pasa de una a otra.' }] });
+  await expect(page.getByRole('dialog')).toContainText('el agente está arrancando');
+  await otra(page, 'tarjetas/gestos', { novedades: [...novedades, { f: hace(1), q: 'Agente', t: 'Me pongo.' }] });
+  await expect(page.getByRole('dialog')).not.toContainText('el agente está arrancando');
+  // Sin respuesta, se deja de esperar a los diez minutos.
+  await otra(page, 'tarjetas/gestos', { novedades });
+  await expect(page.getByRole('dialog')).toContainText('el agente está arrancando');
+  await page.clock.runFor(11 * 60_000);
+  await expect(page.getByRole('dialog')).not.toContainText('el agente está arrancando');
+  // Lo que ya ha leído un agente no se deshace.
+  await page.keyboard.press('Escape');
+  await page.locator('header').getByRole('button', { name: 'Deshacer' }).click();
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'ya se ha avisado' })).toBeVisible();
+  expect((await leer(page, 'tarjetas/gestos')).novedades).toHaveLength(2);
+});
+
+test('comentar sin avisar: desmarcada, en Ideas, sin comentario y sin conectores', async ({ page }) => {
+  await abrir(page, 'bien', '#t-gestos');
+  await casilla(page).uncheck();
+  await comentar(page, 'Solo para mí.', 'Apuntar');
+  await expect(page.getByRole('dialog').locator('li').first()).toContainText('Solo para mí.');
+  // Cada tarjeta empieza con su valor de serie y sin lo escrito en otra.
+  await page.getByLabel('Apuntar una novedad').fill('a medias');
+  await page.goto('./#t-voces');
+  await expect(page.getByRole('dialog', { name: 'Voces con sílabas' })).toBeVisible();
+  await expect(page.getByLabel('Apuntar una novedad')).toHaveValue('');
+  await expect(casilla(page)).not.toBeChecked();
+  await foto(page, 'avisar-ideas');
+  await comentar(page, 'Una idea.', 'Apuntar');
+  await expect(page.getByRole('dialog').locator('li').first()).toContainText('Una idea.');
+  await page.goto('./#t-gestos');
+  await expect(casilla(page)).toBeChecked();
+  // Editar y guardar, sin comentario, no avisa a nadie.
+  await page.getByRole('button', { name: 'Editar' }).click();
+  await expect(casilla(page)).toHaveCount(0);
+  await page.getByLabel('Título').fill('Gestos');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByRole('dialog', { name: 'Gestos' })).toBeVisible();
+  expect(await llamadas(page)).toHaveLength(0);
+  expect((await leer(page, 'tarjetas/gestos')).avisada).toBeUndefined();
+  const p2 = await page.context().newPage();
+  await abrir(p2, 'bien', '#t-gestos', 'sin-conectores');
+  await expect(p2.getByLabel('Apuntar una novedad')).toBeVisible();
+  await p2.waitForTimeout(200);
+  await expect(casilla(p2)).toHaveCount(0);
+});
+
+test('avisar: si es seguro que no arrancó, se repite sin duplicar el comentario', async ({ page }) => {
+  await abrir(page, 'bien', '#t-gestos', { code: 'server_not_connected', message: 'x' });
+  await expect(casilla(page)).toBeChecked();
+  await comentar(page, 'Sigue.', 'Apuntar y avisar');
+  const alerta = page.getByRole('alert').filter({ hasText: 'el agente no ha arrancado' });
+  await expect(alerta).toContainText('no está conectado en tu cuenta');
+  await alerta.scrollIntoViewIfNeeded();
+  await foto(page, 'avisar-fallo');
+  await page.getByRole('button', { name: 'Avisar otra vez' }).click();
+  await expect.poll(async () => (await llamadas(page)).length).toBe(2);
+  await expect(alerta).toBeVisible();
+  const d = await leer(page, 'tarjetas/gestos');
+  expect(d.novedades).toHaveLength(2);
+  expect(d.avisada).toBeUndefined();
+});
+
+for (const code of ['server_unavailable', 'upstream_error', 'cancelled', 'response_too_large']) {
+  test(`avisar: con ${code} no se sabe y no se ofrece repetir`, async ({ page }) => {
+    await abrir(page, 'bien', '#t-gestos', { code, message: 'x' });
+    await expect(casilla(page)).toBeChecked();
+    await comentar(page, 'Sigue.', 'Apuntar y avisar');
+    await expect(page.getByRole('alert')).toContainText('No se sabe si el agente ha arrancado');
+    await expect(page.getByRole('link', { name: 'Abrir la lista de encargos' })).toHaveAttribute('href', /trig_01U6TE46pHbEQ3fBg8XKywYV/);
+    await expect(page.getByRole('button', { name: 'Avisar otra vez' })).toHaveCount(0);
+    expect(await llamadas(page)).toHaveLength(1);
+    expect((await leer(page, 'tarjetas/gestos')).novedades).toHaveLength(2);
+    if (code === 'server_unavailable') {
+      await page.getByRole('alert').scrollIntoViewIfNeeded();
+      await foto(page, 'avisar-duda');
+    }
+  });
+}
+
+test('avisar: si no se guarda no se llama, y si no se apunta se dice', async ({ page }) => {
+  await abrir(page, 'falla', '#t-gestos');
+  await expect(casilla(page)).toBeChecked();
+  await comentar(page, 'No lo pierdas.', 'Apuntar y avisar');
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'No se ha guardado' })).toBeVisible();
+  await expect(page.getByLabel('Apuntar una novedad')).toHaveValue('No lo pierdas.');
+  expect(await llamadas(page)).toHaveLength(0);
+  const p2 = await page.context().newPage();
+  await abrir(p2, 'bien', '#t-gestos', 'no-apunta');
+  await expect(casilla(p2)).toBeChecked();
+  await comentar(p2, 'Sigue.', 'Apuntar y avisar');
+  await expect(p2.getByRole('alert')).toContainText('no se ha podido apuntar');
+  await expect(p2.getByRole('button', { name: 'Avisar otra vez' })).toHaveCount(0);
+});
+
+test('avisar: no se cruza con una fusión ni con un encargo', async ({ page }) => {
+  await abrir(page);
+  await expect(tar(page, 'voces')).toBeAttached();
+  await otra(page, 'tarjetas/voces', { ...lista, fusion: new Date().toISOString() });
+  await tar(page, 'voces').click();
+  await expect(casilla(page)).toBeDisabled();
+  await expect(casilla(page)).not.toBeChecked();
+  const f = new Date().toISOString();
+  await otra(page, 'tarjetas/voces', { fusion: '', encargada: '', avisada: f, novedades: [{ f, q: 'Dani', t: 'Cambia el tono.' }] });
+  await expect(page.getByRole('button', { name: 'Dar por buena y fusionar' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Encargar a un agente' })).toBeDisabled();
+});

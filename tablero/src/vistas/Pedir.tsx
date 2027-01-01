@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Bot, GitMerge } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Almacen } from '@/lib/almacen';
-import { type Tarjeta, encargadaHasta, fusionHasta, hora, seEncarga, seFusiona } from '@/lib/datos';
+import { type Tarjeta, avisoArrancando, encargadaHasta, fusionHasta, hora, seEncarga, seFusiona } from '@/lib/datos';
 import { type Orden, enlaceTarea } from '@/lib/encargo';
 
-const Fuera = ({ a, children }: { a: string; children: string }) => (
+export const Fuera = ({ a, children }: { a: string; children: string }) => (
   <a className="font-bold underline underline-offset-4" href={a} target="_blank" rel="noreferrer">{children}</a>
 );
 
@@ -23,7 +23,7 @@ const TEXTOS = {
 } as const;
 
 /** Encargar una tarjeta o fusionarla: pide confirmación y cuenta cómo ha ido. */
-export function Pedir({ orden, tarjeta: t, almacen, aMedias }: { orden: Orden; tarjeta: Tarjeta; almacen: Almacen; aMedias: boolean }) {
+export function Pedir({ orden, tarjeta: t, almacen, aMedias }: { orden: Exclude<Orden, 'avisar'>; tarjeta: Tarjeta; almacen: Almacen; aMedias: boolean }) {
   const { mcp, pedidos, acciones, principal, fusionando } = almacen;
   const [pregunta, setPregunta] = useState(false);
   const x = TEXTOS[orden];
@@ -56,6 +56,7 @@ export function Pedir({ orden, tarjeta: t, almacen, aMedias }: { orden: Orden; t
   const motivo =
     mcp === null ? 'Aquí no se puede. Abre el tablero en claude.ai.'
     : mcp === undefined ? 'Comprobando si se puede…'
+    : avisoArrancando(t, ahora) || pedidos[`avisar:${t.id}`]?.fase === 'llamando' ? 'Hay un agente arrancando con tu comentario. Espera a que conteste.'
     : aMedias ? 'Tienes una novedad sin apuntar. Apúntala o bórrala antes.'
     : orden === 'fusionar' && fusionando && fusionando.id !== t.id ? `Espera: se está fusionando «${fusionando.titulo}».`
     : '';
