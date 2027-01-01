@@ -41,8 +41,8 @@ Publicación: `.github/workflows/publicar.yml` sube `dist/` a GitHub Pages con c
 
 Lo miran Dani y todas las sesiones: https://claude.ai/artifact/XCPdH4u6bXPHQ9SBA625mF
 Slug: `f48948e2-a702-4748-89cf-1c542464afae`. Se lee y se escribe con el servidor `claude-artifacts` (`db_list`, `db_query`, `db_get`, `db_write`).
-Código de la página en `tablero/`, aparte del juego: `npm ci`, `npm run dev`, `npm test` (compila y prueba con una base simulada). Se publica `tablero/dist/` con `publish_files` en ese slug y `mode: "replace"`; publicar la página no toca los datos.
-El botón «Encargar a un agente» dispara la tarea programada `trig_01U6TE46pHbEQ3fBg8XKywYV` (https://claude.ai/code/routines/trig_01U6TE46pHbEQ3fBg8XKywYV), que abre una sesión nueva; «Dar por buena y fusionar» dispara otra, `trig_01WzrreixGvr9TZq2cHNjEsZ` (https://claude.ai/code/routines/trig_01WzrreixGvr9TZq2cHNjEsZ), que solo lleva la rama de esa tarjeta a la principal. La casilla «Avisar a un agente al guardar» de los comentarios dispara la misma tarea que encargar, con el texto `Comentario: tarjetas/<nombre>`. Las instrucciones viven en cada tarea y los identificadores, en `tablero/src/lib/encargo.ts`. Si cambian estas normas, revisar también esas instrucciones. La página declara `db`, `assets` y `mcp` (solo `fire_trigger`): al volver a declarar, incluirlas todas.
+La página es la misma para varios proyectos y vive en otro repositorio, `soymachine/claude-dashboards` (lo de este juego, en `proyectos/tacataca/`). Tocarla es una faena de allí, con sus normas. Lo que hay en `tablero/` es la versión anterior, ya sin uso: no cambiarla ni subirla.
+El botón «Encargar a un agente» dispara la tarea programada `trig_01U6TE46pHbEQ3fBg8XKywYV` (https://claude.ai/code/routines/trig_01U6TE46pHbEQ3fBg8XKywYV), que abre una sesión nueva; «Dar por buena y fusionar» dispara otra, `trig_01WzrreixGvr9TZq2cHNjEsZ` (https://claude.ai/code/routines/trig_01WzrreixGvr9TZq2cHNjEsZ), que solo lleva la rama de esa tarjeta a la principal. La casilla «Avisar a un agente al guardar» de los comentarios dispara la misma tarea que encargar, con el texto `Comentario: tarjetas/<nombre>`. Las instrucciones viven en cada tarea y salen de `instrucciones/`, en `claude-dashboards`: si cambian estas normas, revisarlas allí.
 
 ### Datos
 
@@ -50,7 +50,8 @@ El botón «Encargar a un agente» dispara la tarea programada `trig_01U6TE46pHb
 - En la misma tarjeta, cuando haga falta: `resumen` (texto: qué se hizo, qué se comprobó y qué falta), `adjuntos` (lista de `{id, tipo, nombre}`; `tipo` es imagen, video o archivo; `nombre`, qué se ve) y `encargada` (fecha en que Dani pulsó el botón; la escribe la página). También las escribe la página: `fusion` (fecha en que Dani la dio por buena para fusionar) y `enlaceFusion` (sesión que lo hace); si no se puede fusionar, esa sesión las vacía. Y `avisada` (fecha en que Dani avisó a un agente de un comentario) y `enlaceAviso` (sesión que se abrió): las pone la página y no las toca nadie más.
 - Los adjuntos se suben con `upload_asset` en el mismo slug y se guarda su `opaque_id` en `id`; la página los carga de `/_blob/<id>`. Hasta 32 MB por archivo y vídeos en mp4 (H.264 y AAC). No admite audio suelto: un sonido se enseña con un vídeo corto de lo que suena.
 - `areas/<nombre>`: `nombre`, `hay`, `falta` (texto, una frase por línea), `orden`.
-- `estado/principal`: `rama`, `entradas` (lista de `{f, t}`, la más nueva primero).
+- `estado/principal`: `rama`, `entradas` (lista de `{f, t}`, la más nueva primero; se conservan todas).
+- `vistas/<tarjeta>`: `n`, `e`, lo último que vio Dani, para señalarle lo nuevo. Es de la página: no tocarlo.
 - Fechas en ISO con hora (`2026-12-31T16:12:00Z`). Lo que no se sepa va como `""`. En cada cambio se actualiza `tocado`.
 - Para añadir una novedad: leer la tarjeta y escribir con `update` la lista entera más la nueva.
 
