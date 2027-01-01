@@ -41,7 +41,7 @@ Publicación: `.github/workflows/publicar.yml` sube `dist/` a GitHub Pages con c
 
 Lo miran Dani y todas las sesiones: https://claude.ai/artifact/XCPdH4u6bXPHQ9SBA625mF
 Slug: `f48948e2-a702-4748-89cf-1c542464afae`. Se lee y se escribe con el servidor `claude-artifacts` (`db_list`, `db_query`, `db_get`, `db_write`).
-La página es la misma para varios proyectos y vive en otro repositorio, `soymachine/claude-dashboards` (lo de este juego, en `proyectos/tacataca/`). Tocarla es una faena de allí, con sus normas. Lo que hay en `tablero/` es la versión anterior, ya sin uso: no cambiarla ni subirla.
+La página es la misma para varios proyectos y vive en otro repositorio, `soymachine/claude-dashboards` (lo de este juego, en `proyectos/tacataca/`). Tocarla es una faena de allí, con sus normas.
 El botón «Encargar a un agente» dispara la tarea programada `trig_01U6TE46pHbEQ3fBg8XKywYV` (https://claude.ai/code/routines/trig_01U6TE46pHbEQ3fBg8XKywYV), que abre una sesión nueva; «Dar por buena y fusionar» dispara otra, `trig_01WzrreixGvr9TZq2cHNjEsZ` (https://claude.ai/code/routines/trig_01WzrreixGvr9TZq2cHNjEsZ), que solo lleva la rama de esa tarjeta a la principal. La casilla «Avisar a un agente al guardar» de los comentarios dispara la misma tarea que encargar, con el texto `Comentario: tarjetas/<nombre>`. Las instrucciones viven en cada tarea y salen de `instrucciones/`, en `claude-dashboards`: si cambian estas normas, revisarlas allí.
 
 ### Datos
