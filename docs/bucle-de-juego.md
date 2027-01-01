@@ -2,6 +2,8 @@
 
 1 de enero de 2027 · Propuesta. Nada de esto está en el juego ni cambia `plan.md` hasta que Dani elija.
 
+**Dani no eligió ninguna de estas tres.** La segunda ronda está en `bucle-de-juego-2.md`.
+
 Las cifras son puntos de partida sin probar. Los nombres también se pueden cambiar.
 
 ## Resumen
