@@ -2,6 +2,8 @@
 
 2 de enero de 2027 · Propuesta. Las seis ideas anteriores (`bucle-de-juego.md` y `bucle-de-juego-2.md`) no convencieron a Dani. Nada de esto está en el juego ni cambia `plan.md` hasta que elija.
 
+**Dani tampoco eligió ninguna de estas.** La cuarta ronda está en `bucle-de-juego-4.md`.
+
 Ninguna idea se ha jugado todavía. Las cifras son puntos de partida.
 
 ## Qué cambia en esta ronda
