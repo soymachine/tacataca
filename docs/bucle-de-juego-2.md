@@ -2,6 +2,8 @@
 
 1 de enero de 2027 · Propuesta. Las tres primeras (`bucle-de-juego.md`) no convencieron a Dani. Nada de esto está en el juego ni cambia `plan.md` hasta que elija.
 
+**Dani tampoco eligió ninguna de estas.** La tercera ronda, centrada en los bucles, está en `bucle-de-juego-3.md`.
+
 Ninguna idea está probada. Las cifras son puntos de partida.
 
 ## Resumen
